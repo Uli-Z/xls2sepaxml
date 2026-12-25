@@ -1,17 +1,16 @@
-# Referenzdaten der Browser-Version
+# Reference data for the browser version
 
-Diese JSON-Dateien sind statische Referenzdaten der SPA (`docs/js/`) und wurden
-aus den Python-Paketen `schwifty` und `pycountry` erzeugt:
+These JSON files are static reference data for the SPA (`docs/js/`) and were
+generated from the Python packages `schwifty` and `pycountry`:
 
-| Datei | Inhalt | Quelle |
+| File | Content | Source |
 | --- | --- | --- |
-| `iban-spec.json` | IBAN-Länge, BBAN-Muster und Bankleitzahl-Positionen je Land | `schwifty` 2026.11.4 (MIT) |
-| `bic-map.json` | Bankleitzahl → BIC je Land | Bankregister von `schwifty` 2026.11.4 (MIT) |
-| `bic-countries.json` | Gültige ISO-3166-1-Alpha-2-Ländercodes (inkl. `XK`) | `pycountry` 26.2.16 (LGPL-2.1) / ISO 3166 |
+| `iban-spec.json` | IBAN length, BBAN pattern, and bank-code positions per country | `schwifty` 2026.11.4 (MIT) |
+| `bic-map.json` | Bank code → BIC per country | Bank registry of `schwifty` 2026.11.4 (MIT) |
+| `bic-countries.json` | Valid ISO 3166-1 alpha-2 country codes (incl. `XK`) | `pycountry` 26.2.16 (LGPL-2.1) / ISO 3166 |
 
-Die Lizenzen von `schwifty` und `pycountry` liegen in `LICENSE.schwifty` bzw.
-`LICENSE.pycountry` (bei `pycountry` werden nur die faktischen Ländercodes
-verwendet). Die Daten werden unverändert bzw. als kompakte Nachschlagetabelle
-weitergegeben. Ein Generator-Skript ist nicht mehr Teil dieses Repositories;
-bei einer Aktualisierung der Referenzdaten müssten die JSON-Dateien neu erzeugt
-werden.
+The licenses of `schwifty` and `pycountry` are in `LICENSE.schwifty` and
+`LICENSE.pycountry` (only the factual country codes are used from `pycountry`).
+The data is passed on unchanged or as a compact lookup table. The generator
+script is no longer part of this repository; if the reference data needs to be
+updated, the JSON files would have to be regenerated.
