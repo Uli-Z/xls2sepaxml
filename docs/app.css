@@ -1,0 +1,181 @@
+/* xls2sepaxml – bewusst schlankes, lokales Stylesheet (kein CDN). */
+:root {
+    --primary: #1d4ed8;
+    --success: #15803d;
+    --error: #b91c1c;
+    --border: #d1d5db;
+    --bg: #f3f4f6;
+    --text: #111827;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+}
+
+.card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+}
+
+.card-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--primary);
+    color: #fff;
+}
+
+.card-header h1, .card-header h2 { margin: 0; font-size: 1.25rem; }
+.card-header-success { background: var(--success); }
+.card-header .step { margin: 0.25rem 0 0; opacity: 0.85; font-size: 0.85rem; }
+
+.card-body { padding: 1.25rem; }
+
+.columns {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+}
+
+@media (min-width: 800px) {
+    .columns { grid-template-columns: 1fr 1fr; }
+}
+
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+.field small { color: #4b5563; }
+
+.input {
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1rem;
+}
+
+.btn {
+    display: inline-block;
+    padding: 0.6rem 1.1rem;
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+    text-decoration: none;
+    color: #fff;
+}
+
+.btn-primary { background: var(--primary); }
+.btn-success { background: var(--success); }
+.btn-secondary { background: #6b7280; }
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin-top: 1rem;
+}
+
+.checkbox { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+
+.table-wrap { overflow-x: auto; }
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.5rem 0 1rem;
+    font-size: 0.95rem;
+}
+
+.table th, .table td {
+    border: 1px solid var(--border);
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+}
+
+.table thead th { background: #e5e7eb; }
+.table tbody tr:nth-child(even) { background: #f9fafb; }
+
+.alert {
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+}
+
+.alert-warning { background: #fef9c3; border: 1px solid #facc15; }
+.alert-error { background: #fee2e2; border: 1px solid #fca5a5; }
+
+.error { color: var(--error); }
+.warn { color: #a16207; }
+.hint { color: #4b5563; font-size: 0.85rem; }
+
+/* ---- Tabellen-Editor (Schritt 3) ---- */
+
+.editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin: 1rem 0 0.5rem;
+}
+
+.editor-search { max-width: 320px; }
+
+.editor-count { color: #4b5563; font-size: 0.85rem; }
+
+.editor-wrap { max-height: 65vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+
+.editor-table { margin: 0; font-size: 0.9rem; white-space: nowrap; }
+
+.editor-table thead th { position: sticky; top: 0; z-index: 1; }
+
+.editor-table td.cell-rownum { color: #6b7280; }
+
+.editor-table td.cell-status { min-width: 8rem; white-space: normal; }
+
+.editor-table td.cell-editable { cursor: text; min-width: 6rem; }
+
+.editor-table td.cell-editable:hover { outline: 1px dashed var(--primary); }
+
+.editor-table .cell-input { min-width: 8rem; padding: 0.2rem 0.4rem; }
+
+.editor-table tr.row-error td { background: #fee2e2; }
+.editor-table tr.row-warning td { background: #fef9c3; }
+.editor-table tr.row-edited td { outline: 1px dotted var(--primary); }
+.editor-table tr.row-error td.cell-status { color: var(--error); font-weight: 600; }
+.editor-table tr.row-warning td.cell-status { color: #a16207; }
+
+.editor-more { margin: 0.5rem 0; }
+
+.footer {
+    margin-top: 2rem;
+    color: #4b5563;
+    font-size: 0.85rem;
+}
+/* ---- SPA-spezifische Ergänzungen ---- */
+
+[hidden] { display: none !important; }
+
+.btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.loading {
+    color: #4b5563;
+    font-size: 0.95rem;
+}

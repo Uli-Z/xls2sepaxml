@@ -3,10 +3,71 @@
 Web-Tool zum Umwandeln von Excel-Dateien (`.xlsx`) in **SEPA-XML-Bulk-Transfer-Dateien**
 (PAIN.001.001.03) für das Online-Banking.
 
-Die App ist für den Betrieb auf einem privaten Server (VPS) als Docker-Container
-hinter **Caddy** ausgelegt. Caddy übernimmt HTTPS und den Login.
+Es gibt zwei Varianten:
 
-## Sicherheitskonzept
+- **Browser-SPA (GitHub Pages):** <https://uli-z.github.io/xls2sepaxml/> –
+  läuft vollständig im Browser, die Datei wird nicht hochgeladen. Der Quellcode
+  liegt in [`docs/`](docs/).
+- **Server-Variante (Docker + Caddy):** für den Betrieb auf einem privaten Server
+  (VPS) mit HTTPS und Login. Die App läuft als Docker-Container hinter **Caddy**.
+
+## Browser-SPA (GitHub Pages)
+
+Die statische Version unter [`docs/`](docs/) wird von GitHub Pages unter
+<https://uli-z.github.io/xls2sepaxml/> ausgeliefert. Sie bietet denselben
+Ablauf (Hochladen → Spalten zuordnen → Vorschau/Korrekturen → SEPA-XML) und
+benötigt keinen Server:
+
+- **Alles im Browser:** Die `.xlsx`-Datei wird mit SheetJS (lokal eingebunden)
+  gelesen, validiert und in SEPA-XML umgewandelt. Es gibt keine Uploads und keine
+  Server-Aufrufe; die Datei verlässt das Gerät nicht.
+- **Keine Persistenz:** Vorgänge liegen nur im Arbeitsspeicher (kein
+  `localStorage`/`sessionStorage`/IndexedDB), bis zu 30 Minuten Inaktivität,
+  max. 32 Einträge, 32 MiB pro Eintrag bzw. 64 MiB gesamt mit LRU-Verdrängung. Ein Neuladen der Seite
+  verwirft den Vorgang und zeigt eine entsprechende Meldung. Browser-Vor/Zurück
+  funktioniert über Hash-Routen (`#/mapping/…`, `#/preview/…`) und hält alte
+  Zwischenstände bis zur Verdrängung gültig.
+- **Grenzen und Prüfungen:** max. 5 MB Upload, 10.000 Zeilen, 100 Spalten,
+  Zip-Bomben-Prüfung (max. 100 MB entpackt, 10 MB pro Eintrag), IBAN-/BIC-Prüfung
+  und BIC-Ableitung mit denselben Referenzdaten wie die Python-Version.
+- **SEPA-Erzeugung:** Struktur und Regeln entsprechen `sepaxml`
+  (pain.001.001.03); die Ausgabe wird in den Python-Tests gegen das XSD
+  validiert. Die Browser-Version validiert das erzeugte XML nicht selbst gegen
+  das XSD. Bei Namen/Verwendungszwecken werden Umlaute und übliche europäische
+  Sonderzeichen nach ASCII transliteriert (z. B. `ß` → `ss`); exotischere
+  Schriftsysteme werden dabei nicht so vollständig abgebildet wie mit
+  `text-unidecode` in der Python-Version.
+- **CSP per Meta-Tag**, da GitHub Pages keine eigenen HTTP-Header erlaubt;
+  Styles/JS sind lokal und ohne Inline-Skripte/-Styles. Ein `frame-ancestors`-
+  Schutz ist per Meta-Tag nicht wirksam (Clickjacking-Schutz gibt es auf
+  GitHub Pages daher nicht).
+- **Hinweis:** GitHub Pages ist öffentlich und hat keinen Login. Bitte keine
+  sensiblen Daten in öffentlichen Issues oder Commits ablegen; hochgeladene
+  Dateien werden ohnehin nie an GitHub gesendet.
+
+Referenzdaten und Herkunft: [`docs/data/README.md`](docs/data/README.md),
+vendored SheetJS: [`docs/vendor/README.md`](docs/vendor/README.md).
+
+### SPA lokal testen und deployen
+
+```bash
+# Referenzdaten bei Änderungen an den Python-Abhängigkeiten neu erzeugen
+.venv/bin/python scripts/export_spa_data.py
+
+# Lokal ausliefern (z. B. http://127.0.0.1:8000)
+python3 -m http.server 8000 --directory docs
+
+# JS-Unit-Tests (Node 20 im Docker, offline)
+docker run --rm -v "$PWD":/work -w /work node:20-alpine \
+  node --test tests/js/*.test.mjs
+```
+
+Deployment über GitHub Pages: Im Repository unter **Settings → Pages** als
+Quelle „Deploy from a branch“ wählen, Branch `master`, Ordner `/docs`. Die Datei
+`docs/.nojekyll` verhindert eine Jekyll-Verarbeitung. Änderungen werden mit einem
+Push auf `master` automatisch veröffentlicht.
+
+## Sicherheitskonzept (Server-Variante)
 
 - **Keine Persistenz:** Hochgeladene Dateien werden ausschließlich im Arbeitsspeicher
   verarbeitet. Für die Vor-/Zurück-Navigation hält der Prozess den aktuellen Vorgang
@@ -34,7 +95,7 @@ hinter **Caddy** ausgelegt. Caddy übernimmt HTTPS und den Login.
 
 ```bash
 # 1. Code besorgen
-git clone https://github.com/uzorn/xls2sepaxml.git
+git clone https://github.com/Uli-Z/xls2sepaxml.git
 cd xls2sepaxml
 
 # 2. Konfiguration anlegen
@@ -78,7 +139,8 @@ Dann im Browser öffnen: `https://SERVER-DOMAIN-ODER-IP` – Login mit
    Absenderdaten und Ausführungsdatum (Standard: heute) eingeben.
 3. **Vorschau & Korrekturen:** Gültige Zeilen, Gesamtsumme und Hinweise prüfen.
    Die Tabelle lässt sich durchsuchen/filtern und per Klick auf eine Zelle direkt
-   bearbeiten; „Änderungen prüfen“ validiert die Korrekturen erneut (serverseitig).
+   bearbeiten; „Änderungen prüfen“ validiert die Korrekturen erneut (bei der
+   Server-Variante serverseitig, bei der SPA im Browser).
    Fehlerhafte Zeilen blockieren den Download, bis sie korrigiert oder per Häkchen
    ausdrücklich übersprungen werden. Eine fehlende oder falsche BIC ist nur ein
    Hinweis – sie wird aus der IBAN abgeleitet.

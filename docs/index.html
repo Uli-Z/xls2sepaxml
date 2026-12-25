@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
+    <title>SEPA XML Generator</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+    <main class="container">
+        <div id="app">
+            <div class="card">
+                <div class="card-body">
+                    <p class="loading">Wird geladen …</p>
+                </div>
+            </div>
+            <noscript>
+                <div class="card">
+                    <div class="card-body">
+                        <p class="error">Für diese Anwendung wird JavaScript benötigt. Die Datei wird ausschließlich in Ihrem Browser verarbeitet.</p>
+                    </div>
+                </div>
+            </noscript>
+        </div>
+        <footer class="footer">
+            <p>xls2sepaxml – Dateien werden ausschließlich in Ihrem Browser verarbeitet, nicht hochgeladen und nicht gespeichert. Vorgänge bleiben nur im Arbeitsspeicher (bis 30 Minuten Inaktivität).</p>
+        </footer>
+    </main>
+    <script src="./vendor/xlsx.core.min.js"></script>
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>
