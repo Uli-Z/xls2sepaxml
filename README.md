@@ -48,6 +48,26 @@ benötigt keinen Server:
 Referenzdaten und Herkunft: [`docs/data/README.md`](docs/data/README.md),
 vendored SheetJS: [`docs/vendor/README.md`](docs/vendor/README.md).
 
+### Referenzen und Lizenzen der SPA
+
+- **SheetJS CE 0.20.3** (Apache-2.0): eingebunden unter `docs/vendor/`,
+  Lizenz in `docs/vendor/LICENSE.sheetjs`.
+- **schwifty 2026.11.4** (MIT) und **pycountry 26.2.16** (LGPL-2.1): daraus
+  erzeugte IBAN-/BIC-/Länderdaten unter `docs/data/` inkl. Lizenzdateien.
+- **sepaxml 2.7.0** (MIT): diente als Verhaltens-/Ausgabereferenz für die eigene
+  SEPA-XML-Implementierung in `docs/js/sepa.js`; kein Python-Code oder
+  XSD-Schema wird in der SPA ausgeliefert. `xmlschema` wird nur in den
+  Python-Tests zur XSD-Validierung verwendet.
+- **text-unidecode 1.3** (Artistic License/GPL): Referenz für die
+  Transliteration; eingebaut ist nur eine kleine eigene Zeichentabelle, nicht
+  die vollständige Bibliotheksdatenbank.
+- Es ist keine XML-/SEPA-JS-Bibliothek von Drittanbietern eingebunden; die
+  SEPA-XML-Ausgabe wird in `docs/js/sepa.js` selbst per String-Aufbau erzeugt.
+  Geprüfte, aber nicht verwendete npm-Pakete (z. B. `sepa-js-xml`, `sepa-xml`,
+  `sepa.js`) wurden nicht kopiert.
+
+Details und Lizenztexte: [`docs/references/README.md`](docs/references/README.md).
+
 ### SPA lokal testen und deployen
 
 ```bash
