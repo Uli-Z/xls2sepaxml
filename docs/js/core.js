@@ -1,10 +1,12 @@
 /*
  * xls2sepaxml – Kernlogik der Browser-Version.
  *
- * Portiert aus xls2sepaxml/web.py (Betragsbereinigung, Spaltenerkennung,
- * Zeilenvalidierung). Alle Funktionen sind reines JavaScript ohne DOM-Zugriff
+ * Portiert aus der früheren Flask-Version (Betragsbereinigung,
+ * Spaltenerkennung, Zeilenvalidierung). Alle Funktionen sind reines JavaScript ohne DOM-Zugriff
  * und werden auch von den Node-Tests importiert.
  */
+
+import { t } from "./i18n.js";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
@@ -15,7 +17,7 @@ export const SEPA_NAME_MAX = 70;
 export const SEPA_DESCRIPTION_MAX = 140;
 export const MAX_FUTURE_DAYS = 366;
 
-// Wie in web.py: Länder mit IBAN-Format für die heuristische Spaltenerkennung.
+// Wie in der früheren Flask-Version: Länder mit IBAN-Format für die heuristische Spaltenerkennung.
 export const IBAN_COUNTRY_CODES = (
     "AD AE AL AT AZ BA BE BG BH BR BY CH CR CY CZ DE DK DO EE EG ES FI FO FR " +
     "GB GE GI GL GR GT HR HU IE IL IS IT IQ JO KW KZ LB LC LI LT LU LV MC MD " +
@@ -40,12 +42,12 @@ export function truncateCodePoints(text, maxLength) {
 }
 
 function invalidAmount() {
-    return new Error("ungültiger Betrag");
+    return new Error(t("core.invalidAmount"));
 }
 
 /**
  * Wandelt einen Tabellenzellwert in Beträge in Cent um.
- * Entspricht clean_amount() aus web.py (inkl. deutscher Fehlermeldungen).
+ * Entspricht clean_amount() der früheren Flask-Version (lokalisierte Fehlermeldungen).
  */
 export function cleanAmount(rawAmount) {
     if (rawAmount === null || rawAmount === undefined || typeof rawAmount === "boolean") {
@@ -148,10 +150,7 @@ export function cleanAmount(rawAmount) {
     // Überzählige abschließende Nullen sind bei Dezimalzahlen erlaubt.
     fracPart = fracPart.replace(/0+$/, "");
     if (fracPart.length > 2) {
-        throw new Error(
-            "Der Betrag darf höchstens 2 Nachkommastellen haben " +
-            "(z. B. 1234, 1234,56 oder 1.234,56)"
-        );
+        throw new Error(t("core.amountTooManyDecimals"));
     }
 
     let cents;
@@ -162,13 +161,13 @@ export function cleanAmount(rawAmount) {
     }
 
     if (cents <= 0n) {
-        throw new Error("Der Betrag muss größer als 0 sein");
+        throw new Error(t("core.amountMustBePositive"));
     }
     if (cents > 99999999999n) {
-        throw new Error("Der Betrag ist zu groß");
+        throw new Error(t("core.amountTooLarge"));
     }
     if (negative) {
-        throw new Error("Der Betrag darf nicht negativ sein");
+        throw new Error(t("core.amountNegative"));
     }
     return Number(cents);
 }
@@ -203,7 +202,7 @@ function nonNullSample(values, count) {
 
 /**
  * Schlägt Spaltenzuordnungen anhand von Headern und Inhalten vor.
- * Portierung von auto_detect_columns() aus web.py.
+ * Portierung von auto_detect_columns() aus der früheren Flask-Version.
  */
 export function autoDetectColumns(columns, data) {
     const suggested = {};
@@ -353,7 +352,7 @@ export function validateRow(row, mapping, deps) {
 
     function cellText(key) {
         const value = cell(key);
-        // Entspricht str(cell(key) or "") aus web.py: 0, False und "" gelten
+        // Entspricht str(cell(key) or "") der früheren Flask-Version: 0, False und "" gelten
         // als leer; True wird zu "True".
         if (value === null || value === undefined || value === false || value === 0 || value === "") {
             return "";
@@ -369,22 +368,22 @@ export function validateRow(row, mapping, deps) {
 
     let name = xmlSafe(cellText("name")).trim();
     if (!name) {
-        errors.push("Empfängername fehlt");
+        errors.push(t("core.nameMissing"));
     }
     if (codePointLength(name) > SEPA_NAME_MAX) {
-        warnings.push(`Name wurde auf ${SEPA_NAME_MAX} Zeichen gekürzt`);
+        warnings.push(t("core.nameTruncated", { max: SEPA_NAME_MAX }));
         name = truncateCodePoints(name, SEPA_NAME_MAX);
     }
 
     let ibanObj = null;
     const rawIban = cellText("iban").trim();
     if (!rawIban) {
-        errors.push("IBAN fehlt");
+        errors.push(t("core.ibanMissing"));
     } else {
         try {
             ibanObj = deps.validateIban(rawIban);
         } catch (_e) {
-            errors.push(`Ungültige IBAN: ${rawIban}`);
+            errors.push(t("core.ibanInvalid", { iban: rawIban }));
         }
     }
 
@@ -395,10 +394,7 @@ export function validateRow(row, mapping, deps) {
             try {
                 bic = deps.deriveBic(ibanObj.compact, rawBic);
             } catch (_e) {
-                warnings.push(
-                    "Ungültige BIC – stattdessen wird die aus der IBAN " +
-                    `abgeleitete BIC verwendet (angegeben war: ${rawBic})`
-                );
+                warnings.push(t("core.bicInvalidDerived", { bic: rawBic }));
             }
         }
         if (!bic) {
@@ -414,17 +410,19 @@ export function validateRow(row, mapping, deps) {
     try {
         amountCents = cleanAmount(cell("amount"));
     } catch (e) {
-        errors.push(`Betrag: ${e.message}`);
+        errors.push(t("core.amountPrefix", { message: e.message }));
     }
 
     let description = xmlSafe(cellText("description")).trim();
     if (codePointLength(description) > SEPA_DESCRIPTION_MAX) {
-        warnings.push(`Verwendungszweck wurde auf ${SEPA_DESCRIPTION_MAX} Zeichen gekürzt`);
+        warnings.push(
+            t("core.descriptionTruncated", { max: SEPA_DESCRIPTION_MAX })
+        );
         description = truncateCodePoints(description, SEPA_DESCRIPTION_MAX);
     }
     if (!description) {
-        description = "Zahlung";
-        warnings.push("Verwendungszweck war leer – es wurde „Zahlung“ eingesetzt");
+        description = t("core.fallbackDescription");
+        warnings.push(t("core.descriptionEmpty", { fallback: description }));
     }
 
     if (errors.length > 0) {
@@ -540,18 +538,16 @@ export function parseExecutionDate(raw, today = new Date()) {
     }
     const date = parseIsoDateAsUtc(String(raw));
     if (date === null) {
-        throw new Error("Ungültiges Ausführungsdatum.");
+        throw new Error(t("core.dateInvalid"));
     }
     const todayUtc = parseIsoDateAsUtc(todayIso);
     const dayMs = 24 * 60 * 60 * 1000;
     const diffDays = Math.round((date.getTime() - todayUtc.getTime()) / dayMs);
     if (diffDays < 0) {
-        throw new Error("Das Ausführungsdatum darf nicht in der Vergangenheit liegen.");
+        throw new Error(t("core.datePast"));
     }
     if (diffDays > MAX_FUTURE_DAYS) {
-        throw new Error(
-            `Das Ausführungsdatum darf höchstens ${MAX_FUTURE_DAYS} Tage in der Zukunft liegen.`
-        );
+        throw new Error(t("core.dateFuture", { days: MAX_FUTURE_DAYS }));
     }
     const y = String(date.getUTCFullYear()).padStart(4, "0");
     const m = String(date.getUTCMonth() + 1).padStart(2, "0");

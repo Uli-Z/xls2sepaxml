@@ -1,16 +1,11 @@
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-xls2sepaxml.egg-info/
-dist/
-build/
-.venv/
-venv/
-ENV/
-uploads/
-*.xml
-international_test_data.xlsx
+# Lokale/Editor-Dateien
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Keine echten Zugangsdaten/Umgebungsdateien einchecken
 .env
 .env.*
 !.env.example

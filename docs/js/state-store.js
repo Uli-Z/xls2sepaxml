@@ -1,7 +1,7 @@
 /*
  * Kurzlebiger In-Memory-Speicher für die SPA-Navigation.
  *
- * Entspricht _StateStore aus web.py: Einträge liegen nur im Arbeitsspeicher
+ * Entspricht _StateStore der früheren Flask-Version: Einträge liegen nur im Arbeitsspeicher
  * (kein localStorage/sessionStorage/IndexedDB), haben eine Inaktivitäts-TTL
  * und eine Größen-/Anzahlbegrenzung mit LRU-Verdrängung. Alte Einträge bleiben
  * gültig, damit der Browser-Vor/Zurück-Verlauf funktioniert.

@@ -1,3 +1,0 @@
-include README.md
-recursive-include xls2sepaxml/templates *
-recursive-include xls2sepaxml/static *

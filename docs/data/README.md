@@ -1,7 +1,7 @@
 # Referenzdaten der Browser-Version
 
-Diese JSON-Dateien werden von `scripts/export_spa_data.py` aus den installierten
-Python-Paketen erzeugt und von der SPA (`docs/js/`) geladen:
+Diese JSON-Dateien sind statische Referenzdaten der SPA (`docs/js/`) und wurden
+aus den Python-Paketen `schwifty` und `pycountry` erzeugt:
 
 | Datei | Inhalt | Quelle |
 | --- | --- | --- |
@@ -12,5 +12,6 @@ Python-Paketen erzeugt und von der SPA (`docs/js/`) geladen:
 Die Lizenzen von `schwifty` und `pycountry` liegen in `LICENSE.schwifty` bzw.
 `LICENSE.pycountry` (bei `pycountry` werden nur die faktischen Ländercodes
 verwendet). Die Daten werden unverändert bzw. als kompakte Nachschlagetabelle
-weitergegeben; Änderungen an den Python-Abhängigkeiten sollten mit einem
-erneuten Lauf von `scripts/export_spa_data.py` übernommen werden.
+weitergegeben. Ein Generator-Skript ist nicht mehr Teil dieses Repositories;
+bei einer Aktualisierung der Referenzdaten müssten die JSON-Dateien neu erzeugt
+werden.

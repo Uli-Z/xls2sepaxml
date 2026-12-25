@@ -21,16 +21,10 @@ import {
 } from "./core.js";
 import { loadReferenceData } from "./data.js";
 import { createEditor } from "./editor.js";
+import { detectLocale, setLocale, t } from "./i18n.js";
 import { generateSepaXml } from "./sepa.js";
 import { StateStore } from "./state-store.js";
 import { parseXlsx } from "./xlsx-parse.js";
-
-const EXPIRED_TOKEN_MESSAGE =
-    "Die Sitzung ist abgelaufen oder ungültig. Bitte laden Sie die Datei erneut hoch.";
-const ERROR_EXPIRED_MESSAGE =
-    "Die Fehlermeldung ist abgelaufen. Bitte erneut versuchen.";
-const STATE_TOO_LARGE_MESSAGE =
-    "Die Daten sind zu groß für die Zwischenspeicherung. Bitte verkleinern Sie die Datei.";
 
 const store = new StateStore();
 let renderSeq = 0;
@@ -103,17 +97,17 @@ function destroyEditor() {
     }
 }
 
-function showErrorView(message, title = "Fehler – SEPA XML Generator") {
+function showErrorView(message, title = t("common.errorTitle")) {
     setTitle(title);
     const app = document.getElementById("app");
     app.textContent = "";
     const errorCard = el("div", { class: "card" }, [
         el("div", { class: "card-header" }, [
-            el("h1", { text: "Es ist ein Problem aufgetreten" }),
+            el("h1", { text: t("common.errorHeading") }),
         ]),
         el("div", { class: "card-body" }, [
             el("div", { class: "alert alert-error", text: message }),
-            el("a", { href: "#/", class: "btn btn-primary", text: "Zurück zur Startseite" }),
+            el("a", { href: "#/", class: "btn btn-primary", text: t("common.backHome") }),
         ]),
     ]);
     app.appendChild(errorCard);
@@ -164,7 +158,7 @@ function parseHash(hash) {
 }
 
 function renderUpload(seq) {
-    setTitle("Schritt 1: Datei hochladen – SEPA XML Generator");
+    setTitle(t("title.step1"));
     const app = document.getElementById("app");
     app.textContent = "";
 
@@ -178,11 +172,11 @@ function renderUpload(seq) {
     const submitButton = el("button", {
         type: "submit",
         class: "btn btn-primary",
-        text: "Hochladen und Spalten zuordnen",
+        text: t("upload.submit"),
     });
     const form = el("form", { novalidate: true }, [
         el("div", { class: "field" }, [
-            el("label", { for: "file", text: "Excel-Datei auswählen (max. 5 MB, max. 10.000 Zeilen)" }),
+            el("label", { for: "file", text: t("upload.fileLabel") }),
             fileInput,
         ]),
         submitButton,
@@ -195,51 +189,54 @@ function renderUpload(seq) {
         }
         const file = fileInput.files && fileInput.files[0];
         if (!file) {
-            postError("Bitte eine Excel-Datei auswählen.");
+            postError(t("upload.errorNoFile"));
             return;
         }
         const dotIndex = file.name.lastIndexOf(".");
         const extension = dotIndex > 0 ? file.name.slice(dotIndex).toLowerCase() : "";
         if (extension !== ".xlsx") {
-            postError("Nur .xlsx-Dateien werden unterstützt.");
+            postError(t("upload.errorExtension"));
             return;
         }
         if (file.size > MAX_UPLOAD_BYTES) {
-            postError(
-                "Die Anfrage ist zu groß. Excel-Dateien dürfen maximal 5 MB haben.",
-                413
-            );
+            postError(t("upload.errorTooLarge"), 413);
             return;
         }
 
         submitButton.disabled = true;
-        submitButton.textContent = "Datei wird gelesen …";
-        let parsed;
+        submitButton.textContent = t("upload.reading");
+        let buffer;
         try {
-            const buffer = await file.arrayBuffer();
+            buffer = await file.arrayBuffer();
+        } catch (_e) {
             if (seq !== renderSeq) {
                 return;
             }
-            if (buffer.byteLength > MAX_UPLOAD_BYTES) {
-                postError(
-                    "Die Anfrage ist zu groß. Excel-Dateien dürfen maximal 5 MB haben.",
-                    413
-                );
-                return;
-            }
+            postError(t("upload.errorUnreadable"));
+            return;
+        }
+        if (seq !== renderSeq) {
+            return;
+        }
+        if (buffer.byteLength > MAX_UPLOAD_BYTES) {
+            postError(t("upload.errorTooLarge"), 413);
+            return;
+        }
+        let parsed;
+        try {
             parsed = parseXlsx(buffer, globalThis.XLSX);
         } catch (err) {
             if (seq !== renderSeq) {
                 return;
             }
-            postError((err && err.message) || "Die Excel-Datei konnte nicht gelesen werden.");
+            postError((err && err.message) || t("upload.errorUnreadable"));
             return;
         }
         if (seq !== renderSeq) {
             return;
         }
         if (!parsed || parsed.data.length === 0) {
-            postError("Die Tabelle ist leer.");
+            postError(t("upload.errorEmpty"));
             return;
         }
         const token = store.put("mapping", {
@@ -247,7 +244,7 @@ function renderUpload(seq) {
             data: parsed.data,
         });
         if (!token) {
-            postError(STATE_TOO_LARGE_MESSAGE, 413);
+            postError(t("common.stateTooLarge"), 413);
             return;
         }
         navigate(`#/mapping/${token}`);
@@ -255,13 +252,13 @@ function renderUpload(seq) {
 
     const body = [
         el("p", {}, [
-            "Laden Sie eine Excel-Datei (",
+            t("upload.introBefore"),
             el("code", { text: ".xlsx" }),
-            ") mit Ihren Überweisungen hoch. Die Datei wird in eine SEPA-XML-Datei für das Online-Banking umgewandelt.",
+            t("upload.introAfter"),
         ]),
         form,
     ];
-    app.appendChild(card("", "Excel zu SEPA XML", "Schritt 1 von 3", body));
+    app.appendChild(card("", t("upload.heading"), t("upload.step"), body));
 }
 
 function fieldLabel(forId, text) {
@@ -275,7 +272,7 @@ function selectField(id, label, required, options, selected) {
         class: "input",
         required: required || false,
     }, [
-        el("option", { value: "", text: "-- bitte wählen --" }),
+        el("option", { value: "", text: t("mapping.selectPlaceholder") }),
         ...options.map((col) => el("option", {
             value: col,
             text: col,
@@ -291,7 +288,7 @@ function selectField(id, label, required, options, selected) {
 async function renderMapping(token, seq) {
     const entry = store.get(token, "mapping");
     if (!entry) {
-        showErrorView(EXPIRED_TOKEN_MESSAGE);
+        showErrorView(t("common.stateExpired"));
         return;
     }
 
@@ -302,14 +299,14 @@ async function renderMapping(token, seq) {
         if (seq !== renderSeq) {
             return;
         }
-        showErrorView((err && err.message) || "Referenzdaten konnten nicht geladen werden.");
+        showErrorView((err && err.message) || t("data.loadFailed"));
         return;
     }
     if (seq !== renderSeq) {
         return;
     }
 
-    setTitle("Schritt 2: Spalten zuordnen – SEPA XML Generator");
+    setTitle(t("title.step2"));
     const app = document.getElementById("app");
     app.textContent = "";
 
@@ -322,11 +319,11 @@ async function renderMapping(token, seq) {
 
     const mappingFields = [];
     const fields = [
-        ["mapping_name", "Empfängername", true, "name"],
-        ["mapping_iban", "IBAN", true, "iban"],
-        ["mapping_bic", "BIC (optional)", false, "bic"],
-        ["mapping_amount", "Betrag", true, "amount"],
-        ["mapping_description", "Verwendungszweck", true, "description"],
+        ["mapping_name", t("mapping.fieldName"), true, "name"],
+        ["mapping_iban", t("mapping.fieldIban"), true, "iban"],
+        ["mapping_bic", t("mapping.fieldBic"), false, "bic"],
+        ["mapping_amount", t("mapping.fieldAmount"), true, "amount"],
+        ["mapping_description", t("mapping.fieldDescription"), true, "description"],
     ];
     for (const [id, label, required, key] of fields) {
         mappingFields.push(
@@ -341,7 +338,7 @@ async function renderMapping(token, seq) {
         class: "input",
         required: true,
         maxlength: "70",
-        placeholder: "z. B. Max Mustermann",
+        placeholder: t("mapping.senderNamePlaceholder"),
     });
     const senderIban = el("input", {
         type: "text",
@@ -349,7 +346,7 @@ async function renderMapping(token, seq) {
         name: "sender_iban",
         class: "input",
         required: true,
-        placeholder: "DE…",
+        placeholder: t("mapping.ibanPlaceholder"),
     });
     const senderBic = el("input", {
         type: "text",
@@ -357,7 +354,7 @@ async function renderMapping(token, seq) {
         name: "sender_bic",
         class: "input",
         required: true,
-        placeholder: "ABCDDEHH…",
+        placeholder: t("mapping.bicPlaceholder"),
     });
     const executionDate = el("input", {
         type: "date",
@@ -372,37 +369,37 @@ async function renderMapping(token, seq) {
     const submitButton = el("button", {
         type: "submit",
         class: "btn btn-success",
-        text: "Vorschau erstellen",
+        text: t("mapping.submit"),
     });
 
-    const senderCard = card("", "2. Absenderdaten", null, [
+    const senderCard = card("", t("mapping.senderHeading"), null, [
         el("div", { class: "field" }, [
-            fieldLabel("sender_name", "Name des Überweisers *"),
+            fieldLabel("sender_name", t("mapping.senderName")),
             senderName,
         ]),
         el("div", { class: "field" }, [
-            fieldLabel("sender_iban", "IBAN des Überweisers *"),
+            fieldLabel("sender_iban", t("mapping.senderIban")),
             senderIban,
         ]),
         el("div", { class: "field" }, [
-            fieldLabel("sender_bic", "BIC des Überweisers *"),
+            fieldLabel("sender_bic", t("mapping.senderBic")),
             senderBic,
         ]),
         el("div", { class: "field" }, [
-            fieldLabel("execution_date", "Ausführungsdatum"),
+            fieldLabel("execution_date", t("mapping.executionDate")),
             executionDate,
-            el("small", { text: "Standard: heute. Keine Datumsangabe in der Vergangenheit." }),
+            el("small", { text: t("mapping.executionDateHint") }),
         ]),
         el("div", { class: "actions" }, [
             submitButton,
-            el("a", { href: "#/", class: "btn btn-secondary", text: "Abbrechen / Neue Datei" }),
+            el("a", { href: "#/", class: "btn btn-secondary", text: t("mapping.cancel") }),
         ]),
     ], "h2");
 
     const mappingCard = card(
         "",
-        "1. Spalten zuordnen",
-        "Schritt 2 von 3",
+        t("mapping.heading"),
+        t("mapping.step"),
         mappingFields,
         "h2"
     );
@@ -422,24 +419,28 @@ async function renderMapping(token, seq) {
         };
         const requiredMissing = [];
         for (const [key, label] of [
-            ["name", "Empfängername"],
-            ["iban", "IBAN"],
-            ["amount", "Betrag"],
-            ["description", "Verwendungszweck"],
+            ["name", t("mapping.fieldName")],
+            ["iban", t("mapping.fieldIban")],
+            ["amount", t("mapping.fieldAmount")],
+            ["description", t("mapping.fieldDescription")],
         ]) {
             if (!mapping[key]) {
                 requiredMissing.push(label);
             }
         }
         if (requiredMissing.length > 0) {
-            postError("Bitte diese Spalten zuordnen: " + requiredMissing.join(", ") + ".");
+            postError(t("mapping.errorColumnsMissing", {
+                columns: requiredMissing.join(", "),
+            }));
             return;
         }
         const unknown = Object.values(mapping).filter(
             (col) => col && !entry.df.columns.includes(col)
         );
         if (unknown.length > 0) {
-            postError("Unbekannte Spaltenauswahl: " + unknown.join(", "));
+            postError(t("mapping.errorUnknownColumns", {
+                columns: unknown.join(", "),
+            }));
             return;
         }
 
@@ -450,23 +451,23 @@ async function renderMapping(token, seq) {
             execution_date: executionDate.value,
         };
         if (!senderInfo.name) {
-            postError("Bitte den Namen des Überweisers angeben.");
+            postError(t("mapping.errorSenderName"));
             return;
         }
         if (codePointLength(senderInfo.name) > 70) {
-            postError("Der Name des Überweisers darf maximal 70 Zeichen lang sein.");
+            postError(t("mapping.errorSenderNameLength", { max: 70 }));
             return;
         }
         try {
             senderInfo.iban = ref.tools.validateIban(senderIban.value.trim()).compact;
         } catch (_e) {
-            postError("Die Absender-IBAN ist ungültig.");
+            postError(t("mapping.errorSenderIban"));
             return;
         }
         try {
             senderInfo.bic = ref.tools.validateBic(senderBic.value.trim());
         } catch (_e) {
-            postError("Die Absender-BIC ist ungültig.");
+            postError(t("mapping.errorSenderBic"));
             return;
         }
         try {
@@ -481,7 +482,7 @@ async function renderMapping(token, seq) {
             sender: senderInfo,
         });
         if (!newToken) {
-            postError(STATE_TOO_LARGE_MESSAGE, 413);
+            postError(t("common.stateTooLarge"), 413);
             return;
         }
         navigate(`#/preview/${newToken}`);
@@ -493,7 +494,7 @@ async function renderMapping(token, seq) {
 function renderPreview(token, seq) {
     const entry = store.get(token, "preview");
     if (!entry) {
-        showErrorView(EXPIRED_TOKEN_MESSAGE);
+        showErrorView(t("common.stateExpired"));
         return;
     }
     const refPromise = getReferenceData();
@@ -506,7 +507,7 @@ function renderPreview(token, seq) {
         if (seq !== renderSeq) {
             return;
         }
-        showErrorView((err && err.message) || "Referenzdaten konnten nicht geladen werden.");
+        showErrorView((err && err.message) || t("data.loadFailed"));
     });
 }
 
@@ -528,20 +529,28 @@ function drawPreview(entry, ref) {
     const issues = buildRowIssues(result.errors, result.warnings);
     const hasErrors = result.errors.length > 0;
 
-    setTitle("Schritt 3: Vorschau & Korrekturen – SEPA XML Generator");
+    setTitle(t("title.step3"));
     const app = document.getElementById("app");
     app.textContent = "";
 
     const summary = el("p", {}, [
-        `${entry.df.data.length} Zeile(n) gelesen: `,
-        el("strong", { text: `${result.payments.length} gültig` }),
+        t("preview.summaryRead", { count: entry.df.data.length }),
+        el("strong", {
+            text: t("preview.valid", { count: result.payments.length }),
+        }),
         result.errors.length > 0
-            ? [", ", el("strong", { class: "error", text: `${result.errors.length} fehlerhaft` })]
+            ? [", ", el("strong", {
+                class: "error",
+                text: t("preview.invalid", { count: result.errors.length }),
+            })]
             : null,
         result.warnings.length > 0
-            ? [", ", el("strong", { class: "warn", text: `${result.warnings.length} Hinweis(e)` })]
+            ? [", ", el("strong", {
+                class: "warn",
+                text: t("preview.warnings", { count: result.warnings.length }),
+            })]
             : null,
-        ". Gesamtsumme der gültigen Zeilen: ",
+        t("preview.summaryTotal"),
         el("strong", { text: `${formatCents(result.totalCents)} €` }),
     ]);
 
@@ -549,8 +558,8 @@ function drawPreview(entry, ref) {
         type: "search",
         id: "editor-search",
         class: "input editor-search",
-        placeholder: "Suchen (z. B. Name, IBAN) …",
-        "aria-label": "Zeilen durchsuchen",
+        placeholder: t("preview.searchPlaceholder"),
+        "aria-label": t("preview.searchAria"),
     });
     const onlyProblems = el("input", {
         type: "checkbox",
@@ -559,15 +568,13 @@ function drawPreview(entry, ref) {
     const countElement = el("span", { id: "editor-count", class: "editor-count" });
     const toolbar = el("div", { class: "editor-toolbar" }, [
         searchInput,
-        el("label", { class: "checkbox" }, [onlyProblems, " Nur Zeilen mit Fehler/Hinweis"]),
+        el("label", { class: "checkbox" }, [onlyProblems, t("preview.onlyProblems")]),
         countElement,
     ]);
 
     const hint = el("p", {
         class: "hint",
-        text: "Zellen per Klick bearbeitbar. Nach Änderungen „Änderungen prüfen“ klicken – " +
-            "die Prüfung läuft im Browser; Korrekturen werden erst nach der Prüfung wirksam. " +
-            "Hinweis: Eine falsche oder fehlende BIC ist kein Fehler – sie wird aus der IBAN abgeleitet.",
+        text: t("preview.hint"),
     });
 
     const editorRoot = el("div", { class: "table-wrap editor-wrap", id: "editor-root" });
@@ -575,18 +582,18 @@ function drawPreview(entry, ref) {
     const recheckButton = el("button", {
         type: "button",
         class: "btn btn-primary",
-        text: "Änderungen prüfen",
+        text: t("preview.check"),
     });
     const generateButton = el("button", {
         type: "button",
         class: "btn btn-success",
-        text: "SEPA XML erzeugen und herunterladen",
+        text: t("preview.generate"),
     });
 
     const actions = el("div", { class: "actions" }, [
         recheckButton,
         generateButton,
-        el("a", { href: "#/", class: "btn btn-secondary", text: "Neue Datei" }),
+        el("a", { href: "#/", class: "btn btn-secondary", text: t("preview.newFile") }),
     ]);
 
     let skipCheckbox = null;
@@ -603,7 +610,7 @@ function drawPreview(entry, ref) {
         skipCheckbox
             ? el("label", { class: "checkbox" }, [
                 skipCheckbox,
-                " Ungültige Zeilen überspringen und trotzdem XML erzeugen",
+                t("preview.skipInvalid"),
             ])
             : null,
         actions,
@@ -611,8 +618,8 @@ function drawPreview(entry, ref) {
 
     const previewCard = card(
         "card-header-success",
-        "3. Vorschau & Korrekturen",
-        "Schritt 3 von 3",
+        t("preview.heading"),
+        t("preview.step"),
         bodyChildren,
         "h2"
     );
@@ -647,7 +654,7 @@ function drawPreview(entry, ref) {
             { mapping: entry.mapping, sender: entry.sender }
         );
         if (!newToken) {
-            postError(STATE_TOO_LARGE_MESSAGE, 413);
+            postError(t("common.stateTooLarge"), 413);
             return;
         }
         navigate(`#/preview/${newToken}`);
@@ -668,38 +675,37 @@ function drawPreview(entry, ref) {
         });
         const skipInvalid = Boolean(skipCheckbox && skipCheckbox.checked);
         if (current.errors.length > 0 && !skipInvalid) {
-            const banner =
-                `${current.errors.length} Zeile(n) sind ungültig und würden übersprungen werden. ` +
-                "Bitte korrigieren Sie die Datei oder aktivieren Sie das Häkchen " +
-                "„Ungültige Zeilen überspringen“, um trotzdem zu erzeugen.";
+            const banner = t("preview.bannerInvalid", {
+                count: current.errors.length,
+            });
             const newToken = store.put(
                 "preview",
                 { columns, data: cloneData(data) },
                 { mapping: entry.mapping, sender: entry.sender, banner }
             );
             if (!newToken) {
-                postError(STATE_TOO_LARGE_MESSAGE, 413);
+                postError(t("common.stateTooLarge"), 413);
                 return;
             }
             navigate(`#/preview/${newToken}`);
             return;
         }
         if (current.payments.length === 0) {
-            postError(
-                "Keine gültigen Zeilen – es wurde keine XML-Datei erzeugt. " +
-                "Bitte korrigieren Sie die hochgeladenen Daten."
-            );
+            postError(t("preview.errorNoValid"));
+            return;
+        }
+        let xml;
+        try {
+            xml = generateSepaXml(entry.sender, current.payments);
+        } catch (err) {
+            const detail = (err && err.message) || t("common.unknownError");
+            postError(t("preview.errorGenerate", { detail }));
             return;
         }
         try {
-            const xml = generateSepaXml(entry.sender, current.payments);
             downloadXml(xml);
-        } catch (err) {
-            const detail = (err && err.message) || "unbekannter Fehler";
-            postError(
-                "Die SEPA-Datei konnte nicht erzeugt werden: " + detail +
-                " Bitte die betroffene Zeile im Editor korrigieren."
-            );
+        } catch (_e) {
+            postError(t("preview.errorDownload"));
         }
     });
 }
@@ -707,7 +713,7 @@ function drawPreview(entry, ref) {
 function renderErrorRoute(token) {
     const entry = store.get(token, "error");
     if (!entry) {
-        showErrorView(ERROR_EXPIRED_MESSAGE);
+        showErrorView(t("common.errorExpired"));
         return;
     }
     showErrorView(entry.message);
@@ -734,12 +740,18 @@ async function renderRoute() {
             renderErrorRoute(route.token);
             break;
         default:
-            showErrorView("Seite nicht gefunden.");
+            showErrorView(t("common.pageNotFound"));
             break;
     }
 }
 
 function init() {
+    const locale = setLocale(detectLocale());
+    document.documentElement.lang = locale;
+    const footerNote = document.getElementById("footer-note");
+    if (footerNote) {
+        footerNote.textContent = t("common.footer");
+    }
     if (!location.hash || location.hash === "#") {
         history.replaceState(null, "", "#/");
     }

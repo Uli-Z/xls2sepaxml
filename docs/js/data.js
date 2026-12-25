@@ -4,14 +4,19 @@
  */
 
 import { createIbanTools } from "./iban.js";
+import { t } from "./i18n.js";
 
 async function fetchJson(name) {
-    const url = new URL(`../data/${name}`, import.meta.url);
-    const response = await fetch(url);
-    if (!response.ok) {
-        throw new Error(`Referenzdaten konnten nicht geladen werden (${name}).`);
+    try {
+        const url = new URL(`../data/${name}`, import.meta.url);
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        return await response.json();
+    } catch (_e) {
+        throw new Error(t("data.loadFailedNamed", { name }));
     }
-    return response.json();
 }
 
 export async function loadReferenceData() {

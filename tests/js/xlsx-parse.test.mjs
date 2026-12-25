@@ -1,16 +1,15 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import {
-    checkZipLimits,
-    parseXlsx,
-    xlsxErrorMessages,
-} from "../../docs/js/xlsx-parse.js";
+import { checkZipLimits, parseXlsx } from "../../docs/js/xlsx-parse.js";
+import { setLocale, t } from "../../docs/js/i18n.js";
 import {
     XLSX,
     craftCentralDirectoryZip,
     workbookToArrayBuffer,
 } from "./helpers.mjs";
+
+beforeEach(() => setLocale("en"));
 
 function workbookFromRows(rows, options = {}) {
     const wb = XLSX.utils.book_new();
@@ -55,6 +54,11 @@ test("parseXlsx erzeugt Unnamed-Spalten und benennt Duplikate um", () => {
     const parsed = parseXlsx(workbookToArrayBuffer(wb), XLSX);
     assert.deepEqual(parsed.columns, ["A", "A.2", "Unnamed: 2", "A.1"]);
     assert.deepEqual(parsed.data, [[1, 2, "x", 4]]);
+
+    setLocale("de");
+    const parsedDe = parseXlsx(workbookToArrayBuffer(wb), XLSX);
+    assert.deepEqual(parsedDe.columns, ["A", "A.2", "Unbenannt: 2", "A.1"]);
+    setLocale("en");
 });
 
 test("parseXlsx erhält leere Innenzeilen und entfernt leere Endzeilen", () => {
@@ -94,28 +98,36 @@ test("parseXlsx weist zu viele Zeilen und Spalten ab", () => {
     const wbRows = workbookFromRows(manyRows);
     assert.throws(
         () => parseXlsx(workbookToArrayBuffer(wbRows), XLSX),
-        /Maximal 10000 Zeilen/
+        { message: t("xlsx.tooManyRows", { max: 10000 }) }
     );
 
     const header = Array.from({ length: 101 }, (_, i) => `C${i}`);
     const wbCols = workbookFromRows([header, header.map(() => 1)]);
     assert.throws(
         () => parseXlsx(workbookToArrayBuffer(wbCols), XLSX),
+        { message: t("xlsx.tooManyColumns", { max: 100 }) }
+    );
+    assert.match(t("xlsx.tooManyRows", { max: 10000 }), /At most 10000 rows/);
+
+    setLocale("de");
+    assert.throws(
+        () => parseXlsx(workbookToArrayBuffer(wbCols), XLSX),
         /Maximal 100 Spalten/
     );
+    setLocale("en");
 });
 
 test("parseXlsx weist ungültige ZIP-Dateien ab", () => {
     assert.throws(
         () => parseXlsx(new ArrayBuffer(10), XLSX),
-        new RegExp(xlsxErrorMessages.INVALID_ZIP_MESSAGE)
+        { message: t("xlsx.invalidZip") }
     );
     const wb = workbookFromRows([["A"], [1]]);
     const buffer = workbookToArrayBuffer(wb);
     const broken = buffer.slice(0, buffer.byteLength - 30);
     assert.throws(
         () => parseXlsx(broken, XLSX),
-        new RegExp(xlsxErrorMessages.INVALID_ZIP_MESSAGE)
+        { message: t("xlsx.invalidZip") }
     );
 });
 
@@ -126,7 +138,7 @@ test("checkZipLimits prüft entpackte Gesamt- und Einzelgrößen", () => {
     const entryTooBig = craftCentralDirectoryZip([11 * 1024 * 1024]);
     assert.throws(
         () => checkZipLimits(entryTooBig),
-        new RegExp(xlsxErrorMessages.TOO_LARGE_ENTRY_MESSAGE)
+        { message: t("xlsx.entryTooLarge") }
     );
 
     const totalTooBig = craftCentralDirectoryZip(
@@ -134,7 +146,7 @@ test("checkZipLimits prüft entpackte Gesamt- und Einzelgrößen", () => {
     );
     assert.throws(
         () => checkZipLimits(totalTooBig),
-        /zu groß oder manipuliert/
+        { message: t("xlsx.tooLarge") }
     );
 
     // ZIP64-Marker werden abgelehnt
@@ -144,7 +156,7 @@ test("checkZipLimits prüft entpackte Gesamt- und Einzelgrößen", () => {
     });
     assert.throws(
         () => checkZipLimits(zip64),
-        /zu groß oder manipuliert/
+        { message: t("xlsx.tooLarge") }
     );
 });
 
@@ -152,6 +164,6 @@ test("checkZipLimits weist unvollständige zentrale Verzeichnisse ab", () => {
     const data = craftCentralDirectoryZip([10], { entriesCount: 0 });
     assert.throws(
         () => checkZipLimits(data),
-        new RegExp(xlsxErrorMessages.INVALID_ZIP_MESSAGE)
+        { message: t("xlsx.invalidZip") }
     );
 });

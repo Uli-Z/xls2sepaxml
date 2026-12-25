@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
@@ -16,6 +16,9 @@ import {
     xmlSafe,
 } from "../../docs/js/core.js";
 import { loadTools } from "./helpers.mjs";
+import { setLocale, t } from "../../docs/js/i18n.js";
+
+beforeEach(() => setLocale("en"));
 
 const tools = loadTools();
 
@@ -45,22 +48,35 @@ test("cleanAmount lehnt ungültige Werte ab", () => {
         Number.NaN, "1234,567", "1234.567", "12345,678", Infinity, "9".repeat(40),
     ];
     for (const value of invalid) {
-        assert.throws(() => cleanAmount(value), /Betrag/, `Wert: ${String(value)}`);
+        assert.throws(() => cleanAmount(value), /amount/i, `Wert: ${String(value)}`);
     }
-    assert.throws(() => cleanAmount("5."), /ungültiger Betrag/);
-    assert.throws(() => cleanAmount("5,"), /ungültiger Betrag/);
-    assert.throws(() => cleanAmount("1.2300"), /ungültiger Betrag/);
+    assert.throws(() => cleanAmount("5."), { message: t("core.invalidAmount") });
+    assert.throws(() => cleanAmount("5,"), { message: t("core.invalidAmount") });
+    assert.throws(() => cleanAmount("1.2300"), { message: t("core.invalidAmount") });
 });
 
-test("cleanAmount liefert die deutschen Fehlermeldungen", () => {
+test("cleanAmount liefert englische Standardmeldungen", () => {
+    assert.throws(() => cleanAmount(1.234), { message: t("core.amountTooManyDecimals") });
+    assert.throws(() => cleanAmount(0.1 + 0.2), { message: t("core.amountTooManyDecimals") });
+    assert.throws(() => cleanAmount("0"), { message: t("core.amountMustBePositive") });
+    assert.throws(() => cleanAmount(-5), { message: t("core.amountMustBePositive") });
+    assert.throws(() => cleanAmount("-5,00"), { message: t("core.amountNegative") });
+    assert.throws(() => cleanAmount("1000000000"), { message: t("core.amountTooLarge") });
+    assert.throws(() => cleanAmount(-0.01), { message: t("core.amountMustBePositive") });
+    assert.throws(() => cleanAmount(1e21), { message: t("core.amountTooLarge") });
+    assert.match(t("core.amountTooManyDecimals"), /at most 2 decimal places/);
+    assert.match(t("core.amountMustBePositive"), /greater than 0/);
+    assert.match(t("core.amountTooLarge"), /too large/);
+    assert.match(t("core.amountNegative"), /must not be negative/);
+});
+
+test("cleanAmount liefert deutsche Meldungen bei locale de", () => {
+    setLocale("de");
     assert.throws(() => cleanAmount(1.234), /höchstens 2 Nachkommastellen/);
-    assert.throws(() => cleanAmount(0.1 + 0.2), /höchstens 2 Nachkommastellen/);
     assert.throws(() => cleanAmount("0"), /muss größer als 0 sein/);
-    assert.throws(() => cleanAmount(-5), /muss größer als 0 sein/);
     assert.throws(() => cleanAmount("-5,00"), /darf nicht negativ sein/);
     assert.throws(() => cleanAmount("1000000000"), /zu groß/);
-    assert.throws(() => cleanAmount(-0.01), /muss größer als 0 sein/);
-    assert.throws(() => cleanAmount(1e21), /zu groß/);
+    setLocale("en");
 });
 
 test("IBAN-Validierung normalisiert und prüft", () => {
@@ -171,12 +187,12 @@ test("buildPayments validiert, kürzt und warnt", () => {
     assert.equal(result.payments.length, 3);
     assert.equal(result.totalCents, 123456 + 2000 + 100000);
     assert.equal(result.payments[0].BIC, "PBNKDEFF");
-    assert.equal(result.payments[1].description, "Zahlung");
+    assert.equal(result.payments[1].description, "Payment");
     assert.equal(result.payments[1].BIC, undefined);
     assert.equal(result.payments[2].BIC, "BUKBGB22");
     assert.equal(result.warnings.length, 2);
     assert.ok(result.warnings.some((w) => w.row === 4 && w.message.includes("BIC")));
-    assert.ok(result.warnings.some((w) => w.row === 3 && w.message.includes("Zahlung")));
+    assert.ok(result.warnings.some((w) => w.row === 3 && w.message.includes("Payment")));
     for (const p of result.payments) {
         assert.equal(p.execution_date, "2026-12-25");
     }
@@ -242,11 +258,32 @@ test("parseExecutionDate prüft Grenzen und normalisiert", () => {
     assert.equal(parseExecutionDate("2026-1-2", new Date(2026, 0, 1)), "2026-01-02");
     assert.equal(parseExecutionDate("2027-12-26", today).slice(0, 4), "2027");
 
-    assert.throws(() => parseExecutionDate("2026-12-24", today), /Vergangenheit/);
-    assert.throws(() => parseExecutionDate("2027-12-27", today), /Zukunft/);
-    assert.throws(() => parseExecutionDate("2026-02-30", today), /Ungültiges/);
-    assert.throws(() => parseExecutionDate("2026/12/25", today), /Ungültiges/);
+    assert.throws(() => parseExecutionDate("2026-12-24", today), { message: t("core.datePast") });
+    assert.throws(() => parseExecutionDate("2027-12-27", today), { message: t("core.dateFuture", { days: MAX_FUTURE_DAYS }) });
+    assert.throws(() => parseExecutionDate("2026-02-30", today), { message: t("core.dateInvalid") });
+    assert.throws(() => parseExecutionDate("2026/12/25", today), { message: t("core.dateInvalid") });
+    assert.match(t("core.datePast"), /past/);
+    assert.match(t("core.dateFuture", { days: 366 }), /366 days/);
+    assert.match(t("core.dateInvalid"), /Invalid execution date/);
     assert.equal(MAX_FUTURE_DAYS, 366);
+});
+
+test("Validierungsmeldungen und Fallback-Zweck folgen der Sprache", () => {
+    const columns = ["Recipient", "IBAN", "BIC", "Amount", "Purpose"];
+    const mapping = { name: "Recipient", iban: "IBAN", bic: "BIC", amount: "Amount", description: "Purpose" };
+    const data = [["Eva", "DE14621656389698315367", "", "10", ""]];
+
+    const en = buildPayments(data, mapping, "2026-12-25", depsFor(columns));
+    assert.equal(en.payments[0].description, "Payment");
+    assert.match(en.warnings[0].message, /Payment reference was empty/);
+
+    setLocale("de");
+    const de = buildPayments(data, mapping, "2026-12-25", depsFor(columns));
+    assert.equal(de.payments[0].description, "Zahlung");
+    assert.match(de.warnings[0].message, /Verwendungszweck war leer/);
+    assert.throws(() => cleanAmount("0"), /muss größer als 0 sein/);
+    assert.throws(() => parseExecutionDate("2026-12-24", new Date(2026, 11, 25)), /Vergangenheit/);
+    setLocale("en");
 });
 
 test("localDateIso liefert lokales Datum", () => {

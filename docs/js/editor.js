@@ -1,10 +1,12 @@
 /*
  * Editierbare Vorschautabelle (Schritt 3).
  *
- * Portierung von static/app.js: gestückeltes Rendern (500 Zeilen), Suche,
+ * Übernommen aus der früheren statischen Version: gestückeltes Rendern (500 Zeilen), Suche,
  * Nur-Probleme-Filter, Klick-zum-Bearbeiten. Es wird niemals innerHTML mit
  * Dateiinhalten gesetzt – nur textContent/Property-Zuweisungen.
  */
+
+import { t } from "./i18n.js";
 
 export function createEditor({
     root,
@@ -67,7 +69,7 @@ export function createEditor({
 
     const thead = document.createElement("thead");
     const headRow = document.createElement("tr");
-    ["Zeile", "Status"].concat(columns).forEach((label) => {
+    [t("editor.colRow"), t("editor.colStatus")].concat(columns).forEach((label) => {
         const th = document.createElement("th");
         th.textContent = label;
         headRow.appendChild(th);
@@ -82,7 +84,7 @@ export function createEditor({
     const moreButton = document.createElement("button");
     moreButton.type = "button";
     moreButton.className = "btn btn-secondary editor-more";
-    moreButton.textContent = "Mehr Zeilen laden";
+    moreButton.textContent = t("editor.loadMore");
     moreButton.hidden = true;
     root.parentNode.insertBefore(moreButton, root.nextSibling);
 
@@ -107,7 +109,7 @@ export function createEditor({
             td.className = "cell-editable";
             td.textContent = cellText(value);
             td.dataset.col = String(j);
-            td.title = "Klicken zum Bearbeiten";
+            td.title = t("editor.editHint");
             row.appendChild(td);
         });
         return row;
@@ -143,7 +145,11 @@ export function createEditor({
 
     function updateCount() {
         if (countElement) {
-            countElement.textContent = `${tbody.rows.length} von ${data.length} Zeile(n) sichtbar`;
+            countElement.textContent = t("editor.count", {
+                visible: tbody.rows.length,
+                total: data.length,
+                count: data.length,
+            });
         }
     }
 

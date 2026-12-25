@@ -2,10 +2,11 @@
  * SEPA-XML-Erzeugung (pain.001.001.03) im Browser.
  *
  * Die Struktur entspricht der Ausgabe von sepaxml 2.7.0 (SepaTransfer,
- * clean=True, batch=True), die die Python-Version verwendet.
+ * clean=True, batch=True), die die frühere Python-Version verwendete.
  */
 
 import { xmlSafe } from "./core.js";
+import { t } from "./i18n.js";
 
 const SPECIAL_MAP = {
     "ß": "ss",
@@ -172,7 +173,7 @@ const SPECIAL_MAP = {
 
 /**
  * ASCII-Transliteration für SEPA-Namen/Verwendungszwecke (entspricht
- * näherungsweise text_unidecode aus der Python-Version).
+ * näherungsweise text-unidecode aus der früheren Python-Version).
  */
 const PRE_MAP = {
     "Ё": "Io",
@@ -253,6 +254,39 @@ export function makeSepaId(name, randomHex) {
     return `${sanitized}-${randomHex}`;
 }
 
+
+/**
+ * Prüft im Browser mit dem eingebauten DOMParser, ob das erzeugte XML
+ * wohlgeformt ist und das erwartete Wurzelelement besitzt. Eine vollständige
+ * XSD-Validierung findet im Browser nicht statt (siehe README).
+ * In Node (ohne DOMParser) ist die Prüfung ein No-op.
+ */
+export function checkXmlWellFormed(xml, Parser = globalThis.DOMParser) {
+    if (typeof Parser !== "function") {
+        return true;
+    }
+    let doc;
+    try {
+        doc = new Parser().parseFromString(xml, "application/xml");
+    } catch (_e) {
+        throw new Error(t("sepa.xmlMalformed"));
+    }
+    const root = doc && doc.documentElement;
+    const errors = doc && typeof doc.getElementsByTagNameNS === "function"
+        ? doc.getElementsByTagNameNS("*", "parsererror")
+        : null;
+    if (
+        !root ||
+        root.localName === "parsererror" ||
+        (errors && errors.length > 0) ||
+        root.localName !== "Document" ||
+        root.namespaceURI !== "urn:iso:std:iso:20022:tech:xsd:pain.001.001.03"
+    ) {
+        throw new Error(t("sepa.xmlMalformed"));
+    }
+    return true;
+}
+
 /**
  * Erzeugt das SEPA-XML als String.
  *
@@ -262,14 +296,14 @@ export function makeSepaId(name, randomHex) {
  */
 export function generateSepaXml(sender, payments, options = {}) {
     if (!payments || payments.length === 0) {
-        throw new Error("Keine gültigen Zahlungen vorhanden.");
+        throw new Error(t("sepa.noPayments"));
     }
     const now = options.now ?? new Date();
     const randomHex = options.randomHex ?? defaultRandomHex;
 
     const senderName = sepaClean(sender.name, 70);
     if (!senderName) {
-        throw new Error("Der Name des Überweisenden enthält keine exportierbaren Zeichen.");
+        throw new Error(t("sepa.senderNameEmpty"));
     }
     const senderIban = escapeXml(sender.iban);
     const senderBic = escapeXml(sender.bic);
@@ -281,10 +315,10 @@ export function generateSepaXml(sender, payments, options = {}) {
         const name = sepaClean(payment.name, 70);
         const description = sepaClean(payment.description, 140);
         if (!name) {
-            throw new Error("Ein Empfängername enthält keine exportierbaren Zeichen.");
+            throw new Error(t("sepa.recipientNameEmpty"));
         }
         if (!description) {
-            throw new Error("Ein Verwendungszweck enthält keine exportierbaren Zeichen.");
+            throw new Error(t("sepa.descriptionEmpty"));
         }
         cleaned.set(payment, { name, description });
         const key = payment.execution_date;
@@ -355,5 +389,7 @@ export function generateSepaXml(sender, payments, options = {}) {
     }
 
     parts.push("</CstmrCdtTrfInitn></Document>");
-    return parts.join("");
+    const xml = parts.join("");
+    checkXmlWellFormed(xml);
+    return xml;
 }

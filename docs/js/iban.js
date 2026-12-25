@@ -2,9 +2,11 @@
  * IBAN-/BIC-Prüfung und BIC-Ableitung für die Browser-Version.
  *
  * Die Referenzdaten (docs/data/*.json) werden aus schwifty erzeugt, damit
- * dieselben Regeln wie in der Python-Version gelten (ohne nationale
+ * dieselben Regeln wie in der früheren Python-Version galten (ohne nationale
  * BBAN-Prüfsummen, wie bei schwifty mit validate_bban=False).
  */
+
+import { t } from "./i18n.js";
 
 export class IbanError extends Error {}
 
@@ -39,7 +41,7 @@ export function createIbanTools(specs, bicMap, bicCountriesString) {
 
     function specFor(country) {
         if (!Object.prototype.hasOwnProperty.call(specs, country)) {
-            throw new IbanError(`Unbekanntes IBAN-Land: ${country}`);
+            throw new IbanError(t("iban.unknownCountry", { country }));
         }
         let entry = compiled.get(country);
         if (!entry) {
@@ -59,19 +61,19 @@ export function createIbanTools(specs, bicMap, bicCountriesString) {
             .replace(/\s+/g, "")
             .toUpperCase();
         if (!IBAN_STRUCTURE_RE.test(compact)) {
-            throw new IbanError("Ungültige IBAN");
+            throw new IbanError(t("iban.invalid"));
         }
         const country = compact.slice(0, 2);
         const spec = specFor(country);
         if (compact.length !== spec.length) {
-            throw new IbanError("Ungültige IBAN-Länge");
+            throw new IbanError(t("iban.length"));
         }
         const bban = compact.slice(4);
         if (!spec.regex.test(bban)) {
-            throw new IbanError("Ungültiges IBAN-Format");
+            throw new IbanError(t("iban.format"));
         }
         if (computeCheckDigits(bban, country) !== compact.slice(2, 4)) {
-            throw new IbanError("Ungültige IBAN-Prüfziffer");
+            throw new IbanError(t("iban.checksum"));
         }
         const bankKey = spec.lookup
             .map(([start, end]) => bban.slice(start, end))
@@ -85,11 +87,11 @@ export function createIbanTools(specs, bicMap, bicCountriesString) {
             .replace(/\s+/g, "")
             .toUpperCase();
         if (!BIC_RE.test(value)) {
-            throw new IbanError("Ungültige BIC");
+            throw new IbanError(t("bic.invalid"));
         }
         const country = value.slice(4, 6);
         if (!bicCountries.has(country)) {
-            throw new IbanError("Unbekanntes BIC-Land");
+            throw new IbanError(t("bic.unknownCountry"));
         }
         return value;
     }

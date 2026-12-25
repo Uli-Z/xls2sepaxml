@@ -1,13 +1,17 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+    checkXmlWellFormed,
     generateSepaXml,
     intToDecimalStr,
     makeSepaId,
     sepaClean,
     transliterate,
 } from "../../docs/js/sepa.js";
+import { setLocale, t } from "../../docs/js/i18n.js";
+
+beforeEach(() => setLocale("en"));
 
 function deterministicRandom() {
     let i = 0;
@@ -143,19 +147,75 @@ test("generateSepaXml bündelt nach Ausführungsdatum", () => {
     assert.ok(xml.includes("<CtrlSum>3.00</CtrlSum>"));
 });
 
+test("checkXmlWellFormed akzeptiert gültiges XML und lehnt Parserfehler ab", () => {
+    const validRoot = {
+        localName: "Document",
+        namespaceURI: "urn:iso:std:iso:20022:tech:xsd:pain.001.001.03",
+    };
+    const validParser = class {
+        parseFromString() {
+            return {
+                documentElement: validRoot,
+                getElementsByTagNameNS() {
+                    return [];
+                },
+            };
+        }
+    };
+    assert.equal(checkXmlWellFormed("<Document/>", validParser), true);
+    assert.equal(checkXmlWellFormed("<Document/>", undefined), true);
+
+    const malformedParser = class {
+        parseFromString() {
+            return {
+                documentElement: { localName: "parsererror", namespaceURI: "" },
+                getElementsByTagNameNS() {
+                    return [{ localName: "parsererror" }];
+                },
+            };
+        }
+    };
+    assert.throws(
+        () => checkXmlWellFormed("<kaputt>", malformedParser),
+        { message: t("sepa.xmlMalformed") }
+    );
+    const wrongRootParser = class {
+        parseFromString() {
+            return {
+                documentElement: { localName: "Other", namespaceURI: "urn:x" },
+                getElementsByTagNameNS() {
+                    return [];
+                },
+            };
+        }
+    };
+    assert.throws(
+        () => checkXmlWellFormed("<Other/>", wrongRootParser),
+        { message: t("sepa.xmlMalformed") }
+    );
+});
+
 test("generateSepaXml lehnt fehlende oder leere Werte ab", () => {
     const sender = { name: "Absender", iban: "DE14621656389698315367", bic: "PBNKDEFF" };
+    assert.throws(() => generateSepaXml(sender, []), { message: t("sepa.noPayments") });
+    assert.throws(() => generateSepaXml(
+        { ...sender, name: "😀" },
+        [{ name: "A", IBAN: "DE14621656389698315367", amount: 100, description: "x", execution_date: "2026-12-25" }]
+    ), { message: t("sepa.senderNameEmpty") });
+    assert.throws(() => generateSepaXml(
+        sender,
+        [{ name: "😀", IBAN: "DE14621656389698315367", amount: 100, description: "x", execution_date: "2026-12-25" }]
+    ), { message: t("sepa.recipientNameEmpty") });
+    assert.throws(() => generateSepaXml(
+        sender,
+        [{ name: "A", IBAN: "DE14621656389698315367", amount: 100, description: "😀", execution_date: "2026-12-25" }]
+    ), { message: t("sepa.descriptionEmpty") });
+
+    setLocale("de");
     assert.throws(() => generateSepaXml(sender, []), /Keine gültigen Zahlungen/);
     assert.throws(() => generateSepaXml(
         { ...sender, name: "😀" },
         [{ name: "A", IBAN: "DE14621656389698315367", amount: 100, description: "x", execution_date: "2026-12-25" }]
     ), /Überweisenden/);
-    assert.throws(() => generateSepaXml(
-        sender,
-        [{ name: "😀", IBAN: "DE14621656389698315367", amount: 100, description: "x", execution_date: "2026-12-25" }]
-    ), /Empfängername/);
-    assert.throws(() => generateSepaXml(
-        sender,
-        [{ name: "A", IBAN: "DE14621656389698315367", amount: 100, description: "😀", execution_date: "2026-12-25" }]
-    ), /Verwendungszweck/);
+    setLocale("en");
 });

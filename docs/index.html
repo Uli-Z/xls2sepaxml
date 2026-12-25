@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,19 +14,19 @@
         <div id="app">
             <div class="card">
                 <div class="card-body">
-                    <p class="loading">Wird geladen …</p>
+                    <p class="loading">Loading …</p>
                 </div>
             </div>
             <noscript>
                 <div class="card">
                     <div class="card-body">
-                        <p class="error">Für diese Anwendung wird JavaScript benötigt. Die Datei wird ausschließlich in Ihrem Browser verarbeitet.</p>
+                        <p class="error">JavaScript is required for this application. The file is processed exclusively in your browser.</p>
                     </div>
                 </div>
             </noscript>
         </div>
         <footer class="footer">
-            <p>xls2sepaxml – Dateien werden ausschließlich in Ihrem Browser verarbeitet, nicht hochgeladen und nicht gespeichert. Vorgänge bleiben nur im Arbeitsspeicher (bis 30 Minuten Inaktivität).</p>
+            <p id="footer-note">xls2sepaxml – Files are processed exclusively in your browser, not uploaded and not stored. Transactions remain in memory only (up to 30 minutes of inactivity).</p>
         </footer>
     </main>
     <script src="./vendor/xlsx.core.min.js"></script>

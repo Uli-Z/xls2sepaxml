@@ -1,7 +1,7 @@
 /*
  * .xlsx einlesen (Browser): Zip-Bomben-Prüfung über das zentrale
  * Verzeichnis und Parsen mit SheetJS. Das Ergebnis entspricht der
- * DataFrame-Struktur der Python-Version: Spaltennamen (inkl. Umbenennung
+ * DataFrame-Struktur der früheren Python-Version: Spaltennamen (inkl. Umbenennung
  * doppelter/leerer Header) und Datenzeilen als Arrays.
  */
 
@@ -11,13 +11,12 @@ import {
     MAX_COLUMNS,
     MAX_UNCOMPRESSED_BYTES,
 } from "./core.js";
+import { t } from "./i18n.js";
 
-const INVALID_ZIP_MESSAGE =
-    "Die Datei konnte nicht gelesen werden. Bitte eine gültige .xlsx-Datei hochladen.";
-const TOO_LARGE_MESSAGE =
-    "Die Datei ist zu groß oder manipuliert (entpackte Daten zu groß).";
-const TOO_LARGE_ENTRY_MESSAGE = "Die Datei enthält zu große Einträge.";
-const UNREADABLE_XLSX_MESSAGE = "Die Excel-Datei konnte nicht gelesen werden.";
+const invalidZipMessage = () => t("xlsx.invalidZip");
+const tooLargeMessage = () => t("xlsx.tooLarge");
+const tooLargeEntryMessage = () => t("xlsx.entryTooLarge");
+const unreadableXlsxMessage = () => t("xlsx.unreadable");
 
 function readU16(view, offset) {
     return view.getUint16(offset, true);
@@ -35,7 +34,7 @@ export function checkZipLimits(arrayBuffer) {
     const view = new DataView(arrayBuffer);
     const length = view.byteLength;
     if (length < 22) {
-        throw new Error(INVALID_ZIP_MESSAGE);
+        throw new Error(invalidZipMessage());
     }
 
     // EOCD-Signatur 0x06054b50 rückwärts suchen (max. 64 KiB Kommentar)
@@ -51,7 +50,7 @@ export function checkZipLimits(arrayBuffer) {
         }
     }
     if (eocd < 0) {
-        throw new Error(INVALID_ZIP_MESSAGE);
+        throw new Error(invalidZipMessage());
     }
 
     const entries = readU16(view, eocd + 10);
@@ -65,10 +64,10 @@ export function checkZipLimits(arrayBuffer) {
         cdOffset === 0xffffffff ||
         cdSize === 0xffffffff
     ) {
-        throw new Error(TOO_LARGE_MESSAGE);
+        throw new Error(tooLargeMessage());
     }
     if (cdOffset + cdSize > length) {
-        throw new Error(INVALID_ZIP_MESSAGE);
+        throw new Error(invalidZipMessage());
     }
 
     let totalUncompressed = 0;
@@ -76,11 +75,11 @@ export function checkZipLimits(arrayBuffer) {
     let pos = cdOffset;
     for (let i = 0; i < entries; i++) {
         if (pos + 46 > length || readU32(view, pos) !== 0x02014b50) {
-            throw new Error(INVALID_ZIP_MESSAGE);
+            throw new Error(invalidZipMessage());
         }
         const uncompressed = readU32(view, pos + 24);
         if (uncompressed === 0xffffffff) {
-            throw new Error(TOO_LARGE_MESSAGE);
+            throw new Error(tooLargeMessage());
         }
         totalUncompressed += uncompressed;
         if (uncompressed > maxEntry) {
@@ -91,21 +90,21 @@ export function checkZipLimits(arrayBuffer) {
         const commentLength = readU16(view, pos + 32);
         pos += 46 + nameLength + extraLength + commentLength;
         if (pos > length) {
-            throw new Error(INVALID_ZIP_MESSAGE);
+            throw new Error(invalidZipMessage());
         }
     }
 
     // Das zentrale Verzeichnis muss vollständig aus den angekündigten
     // Einträgen bestehen (verhindert Zusatzeinträge an der Prüfung vorbei).
     if (pos !== cdOffset + cdSize) {
-        throw new Error(INVALID_ZIP_MESSAGE);
+        throw new Error(invalidZipMessage());
     }
 
     if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
-        throw new Error(TOO_LARGE_MESSAGE);
+        throw new Error(tooLargeMessage());
     }
     if (maxEntry > MAX_ENTRY_BYTES) {
-        throw new Error(TOO_LARGE_ENTRY_MESSAGE);
+        throw new Error(tooLargeEntryMessage());
     }
 }
 
@@ -177,7 +176,7 @@ function uniqueHeaders(rawHeaders) {
  */
 export function parseXlsx(arrayBuffer, XLSX) {
     if (!XLSX) {
-        throw new Error(UNREADABLE_XLSX_MESSAGE);
+        throw new Error(unreadableXlsxMessage());
     }
     checkZipLimits(arrayBuffer);
 
@@ -189,11 +188,11 @@ export function parseXlsx(arrayBuffer, XLSX) {
             sheetRows: MAX_ROWS + 2,
         });
     } catch (_e) {
-        throw new Error(UNREADABLE_XLSX_MESSAGE);
+        throw new Error(unreadableXlsxMessage());
     }
 
     if (!workbook || !workbook.SheetNames || workbook.SheetNames.length === 0) {
-        throw new Error(UNREADABLE_XLSX_MESSAGE);
+        throw new Error(unreadableXlsxMessage());
     }
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     let matrix;
@@ -205,7 +204,7 @@ export function parseXlsx(arrayBuffer, XLSX) {
             blankrows: true,
         });
     } catch (_e) {
-        throw new Error(UNREADABLE_XLSX_MESSAGE);
+        throw new Error(unreadableXlsxMessage());
     }
 
     // Zeilen normalisieren und leere Zeilen am Ende entfernen (wie pandas)
@@ -241,7 +240,7 @@ export function parseXlsx(arrayBuffer, XLSX) {
         const value = i < headerRow.length ? headerRow[i] : null;
         let name;
         if (isBlank(value) || value === "") {
-            name = `Unnamed: ${i}`;
+            name = t("xlsx.unnamedColumn", { index: i });
         } else if (value instanceof Date) {
             name = formatLocalDateTime(value);
         } else {
@@ -262,18 +261,11 @@ export function parseXlsx(arrayBuffer, XLSX) {
     }
 
     if (data.length > MAX_ROWS) {
-        throw new Error(`Maximal ${MAX_ROWS} Zeilen werden unterstützt.`);
+        throw new Error(t("xlsx.tooManyRows", { max: MAX_ROWS }));
     }
     if (columns.length > MAX_COLUMNS) {
-        throw new Error(`Maximal ${MAX_COLUMNS} Spalten werden unterstützt.`);
+        throw new Error(t("xlsx.tooManyColumns", { max: MAX_COLUMNS }));
     }
 
     return { columns, data };
 }
-
-export const xlsxErrorMessages = {
-    INVALID_ZIP_MESSAGE,
-    TOO_LARGE_MESSAGE,
-    TOO_LARGE_ENTRY_MESSAGE,
-    UNREADABLE_XLSX_MESSAGE,
-};
