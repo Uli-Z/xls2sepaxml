@@ -30,6 +30,10 @@ const store = new StateStore();
 let renderSeq = 0;
 let activeEditor = null;
 let referenceDataPromise = null;
+let languageSelect = null;
+let languageLabel = null;
+let languageSwitchDraft = null;
+let activePreviewContext = null;
 
 function getReferenceData() {
     if (!referenceDataPromise) {
@@ -95,6 +99,96 @@ function destroyEditor() {
         activeEditor.destroy();
         activeEditor = null;
     }
+}
+
+function updateChrome(locale) {
+    document.documentElement.lang = locale;
+    const footerNote = document.getElementById("footer-note");
+    if (footerNote) {
+        footerNote.textContent = t("common.footer");
+    }
+    if (languageLabel) {
+        languageLabel.textContent = t("language.label");
+    }
+    if (languageSelect) {
+        languageSelect.setAttribute("aria-label", t("language.label"));
+        languageSelect.value = locale;
+    }
+}
+
+function applyMappingDraft(form) {
+    if (!languageSwitchDraft) {
+        return;
+    }
+    for (const [id, value] of Object.entries(languageSwitchDraft)) {
+        const field = form.querySelector(`#${id}`);
+        if (!field || value === undefined || value === null) {
+            continue;
+        }
+        if (field.tagName === "SELECT") {
+            const hasOption = Array.from(field.options).some(
+                (option) => option.value === value
+            );
+            if (hasOption) {
+                field.value = value;
+            }
+        } else {
+            field.value = value;
+        }
+    }
+    languageSwitchDraft = null;
+}
+
+function switchLanguage(requestedLocale) {
+    const route = parseHash(location.hash);
+    let preservedPreview = null;
+    if (route.name === "preview" && activeEditor && activePreviewContext) {
+        preservedPreview = {
+            entry: activePreviewContext.entry,
+            columns: activePreviewContext.columns,
+            data: cloneData(activeEditor.getData()),
+        };
+    } else if (route.name === "mapping") {
+        const draft = {};
+        for (const id of [
+            "mapping_name",
+            "mapping_iban",
+            "mapping_bic",
+            "mapping_amount",
+            "mapping_description",
+            "sender_name",
+            "sender_iban",
+            "sender_bic",
+            "execution_date",
+        ]) {
+            const field = document.getElementById(id);
+            if (field) {
+                draft[id] = field.value;
+            }
+        }
+        languageSwitchDraft = draft;
+    } else {
+        languageSwitchDraft = null;
+    }
+
+    const locale = setLocale(requestedLocale);
+    updateChrome(locale);
+
+    if (preservedPreview) {
+        const newToken = store.put(
+            "preview",
+            { columns: preservedPreview.columns, data: preservedPreview.data },
+            {
+                mapping: preservedPreview.entry.mapping,
+                sender: preservedPreview.entry.sender,
+                banner: preservedPreview.entry.banner,
+            }
+        );
+        if (newToken) {
+            history.replaceState(null, "", `#/preview/${newToken}`);
+        }
+    }
+    renderRoute();
 }
 
 function showErrorView(message, title = t("common.errorTitle")) {
@@ -406,6 +500,7 @@ async function renderMapping(token, seq) {
     const form = el("form", { novalidate: true }, [
         el("div", { class: "columns" }, [mappingCard, senderCard]),
     ]);
+    applyMappingDraft(form);
 
     form.addEventListener("submit", (ev) => {
         ev.preventDefault();
@@ -522,6 +617,7 @@ function drawPreview(entry, ref) {
 
     const columns = entry.df.columns;
     const workingData = cloneData(entry.df.data);
+    activePreviewContext = { entry, columns };
     const result = buildPayments(workingData, entry.mapping, executionDate, {
         ...ref.tools,
         columnIndex: new Map(columns.map((col, idx) => [col, idx])),
@@ -722,7 +818,11 @@ function renderErrorRoute(token) {
 async function renderRoute() {
     const seq = ++renderSeq;
     destroyEditor();
+    activePreviewContext = null;
     const route = parseHash(location.hash);
+    if (route.name !== "mapping") {
+        languageSwitchDraft = null;
+    }
     if (!location.hash) {
         history.replaceState(null, "", "#/");
     }
@@ -747,11 +847,15 @@ async function renderRoute() {
 
 function init() {
     const locale = setLocale(detectLocale());
-    document.documentElement.lang = locale;
-    const footerNote = document.getElementById("footer-note");
-    if (footerNote) {
-        footerNote.textContent = t("common.footer");
+    languageSelect = document.getElementById("language-select");
+    languageLabel = document.getElementById("language-label");
+    if (languageSelect) {
+        languageSelect.value = locale;
+        languageSelect.addEventListener("change", () => {
+            switchLanguage(languageSelect.value);
+        });
     }
+    updateChrome(locale);
     if (!location.hash || location.hash === "#") {
         history.replaceState(null, "", "#/");
     }

@@ -13,6 +13,7 @@ export const MESSAGES = {
     en: {
         "common.appName": "SEPA XML Generator",
         "common.loading": "Loading …",
+        "language.label": "Language",
         "common.footer":
             "xls2sepaxml – Files are processed exclusively in your browser, not uploaded and not stored. Transactions remain in memory only (up to 30 minutes of inactivity).",
         "common.errorHeading": "A problem occurred",
@@ -20,28 +21,28 @@ export const MESSAGES = {
         "common.errorTitle": "Error – SEPA XML Generator",
         "common.pageNotFound": "Page not found.",
         "common.stateExpired":
-            "The session has expired or is invalid. Please upload the file again.",
+            "The session has expired or is invalid. Please select the file again.",
         "common.errorExpired": "The error message has expired. Please try again.",
         "common.stateTooLarge":
             "The data is too large for intermediate storage. Please reduce the file size.",
         "common.unknownError": "unknown error",
 
-        "title.step1": "Step 1: Upload file – SEPA XML Generator",
+        "title.step1": "Step 1: Select file – SEPA XML Generator",
         "title.step2": "Step 2: Map columns – SEPA XML Generator",
         "title.step3": "Step 3: Preview & corrections – SEPA XML Generator",
 
         "upload.heading": "Excel to SEPA XML",
         "upload.step": "Step 1 of 3",
-        "upload.introBefore": "Upload an Excel file (",
+        "upload.introBefore": "Select an Excel file (",
         "upload.introAfter":
             ") with your transfers. The file is converted into a SEPA XML file for online banking.",
         "upload.fileLabel": "Select Excel file (max. 5 MB, max. 10,000 rows)",
-        "upload.submit": "Upload and map columns",
-        "upload.reading": "Reading file …",
+        "upload.submit": "Analyze and map columns",
+        "upload.reading": "Analyzing file …",
         "upload.errorNoFile": "Please select an Excel file.",
         "upload.errorExtension": "Only .xlsx files are supported.",
         "upload.errorTooLarge":
-            "The request is too large. Excel files may be at most 5 MB.",
+            "The file is too large. Excel files may be at most 5 MB.",
         "upload.errorUnreadable": "The Excel file could not be read.",
         "upload.errorEmpty": "The table is empty.",
 
@@ -98,7 +99,7 @@ export const MESSAGES = {
         "preview.bannerInvalid":
             "{count} row(s) are invalid and would be skipped. Please correct the file or tick “Skip invalid rows” to generate anyway.",
         "preview.errorNoValid":
-            "No valid rows – no XML file was generated. Please correct the uploaded data.",
+            "No valid rows – no XML file was generated. Please correct the selected data.",
         "preview.errorGenerate":
             "The SEPA file could not be generated: {detail} Please correct the affected row in the editor.",
         "preview.errorDownload": "The XML file could not be downloaded.",
@@ -144,7 +145,7 @@ export const MESSAGES = {
         "bic.unknownCountry": "Unknown BIC country",
 
         "xlsx.invalidZip":
-            "The file could not be read. Please upload a valid .xlsx file.",
+            "The file could not be read. Please select a valid .xlsx file.",
         "xlsx.tooLarge":
             "The file is too large or has been manipulated (uncompressed data too large).",
         "xlsx.entryTooLarge": "The file contains entries that are too large.",
@@ -170,6 +171,7 @@ export const MESSAGES = {
     de: {
         "common.appName": "SEPA XML Generator",
         "common.loading": "Wird geladen …",
+        "language.label": "Sprache",
         "common.footer":
             "xls2sepaxml – Dateien werden ausschließlich in Ihrem Browser verarbeitet, nicht hochgeladen und nicht gespeichert. Vorgänge bleiben nur im Arbeitsspeicher (bis 30 Minuten Inaktivität).",
         "common.errorHeading": "Es ist ein Problem aufgetreten",
@@ -177,31 +179,31 @@ export const MESSAGES = {
         "common.errorTitle": "Fehler – SEPA XML Generator",
         "common.pageNotFound": "Seite nicht gefunden.",
         "common.stateExpired":
-            "Die Sitzung ist abgelaufen oder ungültig. Bitte laden Sie die Datei erneut hoch.",
+            "Die Sitzung ist abgelaufen oder ungültig. Bitte wählen Sie die Datei erneut aus.",
         "common.errorExpired":
             "Die Fehlermeldung ist abgelaufen. Bitte erneut versuchen.",
         "common.stateTooLarge":
             "Die Daten sind zu groß für die Zwischenspeicherung. Bitte verkleinern Sie die Datei.",
         "common.unknownError": "unbekannter Fehler",
 
-        "title.step1": "Schritt 1: Datei hochladen – SEPA XML Generator",
+        "title.step1": "Schritt 1: Datei auswählen – SEPA XML Generator",
         "title.step2": "Schritt 2: Spalten zuordnen – SEPA XML Generator",
         "title.step3":
             "Schritt 3: Vorschau & Korrekturen – SEPA XML Generator",
 
         "upload.heading": "Excel zu SEPA XML",
         "upload.step": "Schritt 1 von 3",
-        "upload.introBefore": "Laden Sie eine Excel-Datei (",
+        "upload.introBefore": "Wählen Sie eine Excel-Datei (",
         "upload.introAfter":
-            ") mit Ihren Überweisungen hoch. Die Datei wird in eine SEPA-XML-Datei für das Online-Banking umgewandelt.",
+            ") mit Ihren Überweisungen aus. Die Datei wird in eine SEPA-XML-Datei für das Online-Banking umgewandelt.",
         "upload.fileLabel":
             "Excel-Datei auswählen (max. 5 MB, max. 10.000 Zeilen)",
-        "upload.submit": "Hochladen und Spalten zuordnen",
-        "upload.reading": "Datei wird gelesen …",
+        "upload.submit": "Analysieren und Spalten zuordnen",
+        "upload.reading": "Datei wird analysiert …",
         "upload.errorNoFile": "Bitte eine Excel-Datei auswählen.",
         "upload.errorExtension": "Nur .xlsx-Dateien werden unterstützt.",
         "upload.errorTooLarge":
-            "Die Anfrage ist zu groß. Excel-Dateien dürfen maximal 5 MB haben.",
+            "Die Datei ist zu groß. Excel-Dateien dürfen maximal 5 MB haben.",
         "upload.errorUnreadable":
             "Die Excel-Datei konnte nicht gelesen werden.",
         "upload.errorEmpty": "Die Tabelle ist leer.",
@@ -264,7 +266,7 @@ export const MESSAGES = {
         "preview.bannerInvalid":
             "{count} Zeile(n) sind ungültig und würden übersprungen werden. Bitte korrigieren Sie die Datei oder aktivieren Sie das Häkchen „Ungültige Zeilen überspringen“, um trotzdem zu erzeugen.",
         "preview.errorNoValid":
-            "Keine gültigen Zeilen – es wurde keine XML-Datei erzeugt. Bitte korrigieren Sie die hochgeladenen Daten.",
+            "Keine gültigen Zeilen – es wurde keine XML-Datei erzeugt. Bitte korrigieren Sie die ausgewählten Daten.",
         "preview.errorGenerate":
             "Die SEPA-Datei konnte nicht erzeugt werden: {detail} Bitte die betroffene Zeile im Editor korrigieren.",
         "preview.errorDownload": "Die XML-Datei konnte nicht heruntergeladen werden.",
@@ -311,7 +313,7 @@ export const MESSAGES = {
         "bic.unknownCountry": "Unbekanntes BIC-Land",
 
         "xlsx.invalidZip":
-            "Die Datei konnte nicht gelesen werden. Bitte eine gültige .xlsx-Datei hochladen.",
+            "Die Datei konnte nicht gelesen werden. Bitte eine gültige .xlsx-Datei auswählen.",
         "xlsx.tooLarge":
             "Die Datei ist zu groß oder manipuliert (entpackte Daten zu groß).",
         "xlsx.entryTooLarge": "Die Datei enthält zu große Einträge.",

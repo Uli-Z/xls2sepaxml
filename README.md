@@ -7,7 +7,7 @@ Es gibt keinen Server, keine Uploads und keine Datenbank.
 
 ## Funktionen
 
-- **Hochladen:** `.xlsx`-Datei auswählen (max. 5 MB, 10.000 Zeilen, 100 Spalten,
+- **Datei analysieren:** `.xlsx`-Datei auswählen (max. 5 MB, 10.000 Zeilen, 100 Spalten,
   erstes Tabellenblatt). Die Datei wird mit dem lokal eingebundenen SheetJS im
   Browser gelesen.
 - **Spalten zuordnen:** Empfängername, IBAN, BIC (optional), Betrag und
@@ -24,14 +24,18 @@ Es gibt keinen Server, keine Uploads und keine Datenbank.
   2.7.0.
 - **Sprachen:** Standardmäßig Englisch; bei deutscher Browsereinstellung
   (`navigator.languages`/`navigator.language`) wird automatisch Deutsch
-  angezeigt. Unterstützt werden Englisch und Deutsch (`docs/js/i18n.js`).
+  angezeigt. Über den Umschalter oben rechts lässt sich die Sprache manuell
+  zwischen Englisch und Deutsch wechseln; die Auswahl gilt für die aktuelle
+  Seite im Arbeitsspeicher und fällt beim Neuladen auf die Browsereinstellung
+  zurück (keine Speicherung). Unterstützt werden Englisch und Deutsch
+  (`docs/js/i18n.js`).
 - **Keine Persistenz:** Vorgänge liegen ausschließlich im Arbeitsspeicher (kein
   `localStorage`, `sessionStorage` oder IndexedDB). Ein Neuladen der Seite
   verwirft den Vorgang und zeigt eine entsprechende Meldung. Browser-Vor/Zurück
   funktioniert über Hash-Routen und hält alte Zwischenstände bis zur
   Verdrängung gültig (30 Minuten Inaktivität, max. 32 Einträge, 32 MiB pro
   Eintrag, 64 MiB gesamt, LRU).
-- **Grenzen und Schutz:** max. 5 MB Upload, 10.000 Zeilen, 100 Spalten,
+- **Grenzen und Schutz:** max. 5 MB Dateigröße, 10.000 Zeilen, 100 Spalten,
   Zip-Bomben-Prüfung über das zentrale Zip-Verzeichnis (max. 100 MB entpackt,
   10 MB pro Eintrag).
 
@@ -141,8 +145,10 @@ docker run --rm -v "$PWD":/work -w /work node:20-alpine \
 
 Die Sprache wird beim Laden aus der Browsersprache ermittelt
 (`navigator.languages`/`navigator.language`): Englisch ist Standard, Deutsch
-wird bei deutscher Browsersprache gewählt. Die Zuordnung lässt sich in den
-Browser-Einstellungen ändern und durch Neuladen prüfen.
+wird bei deutscher Browsersprache gewählt. Zusätzlich kann oben rechts manuell
+umgeschaltet werden; die manuelle Wahl wird nicht gespeichert und gilt bis zum
+Neuladen. Die Browser-Zuordnung lässt sich in den Browser-Einstellungen ändern
+und durch Neuladen prüfen.
 
 ## Deployment
 

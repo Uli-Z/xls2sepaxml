@@ -161,6 +161,31 @@ body {
 
 .editor-more { margin: 0.5rem 0; }
 
+/* ---- Sprachumschalter ---- */
+
+.topbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.75rem;
+}
+
+.language-switcher {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #374151;
+    font-size: 0.9rem;
+}
+
+.lang-select {
+    padding: 0.3rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
 .footer {
     margin-top: 2rem;
     color: #4b5563;
