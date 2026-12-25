@@ -24,6 +24,7 @@ export const IBAN_COUNTRY_CODES = (
     "ME MK MR MT MU NL NO PK PL PS PT RO RS RU SA SC SE SI SK SM ST TN TR UA " +
     "VA VG XK"
 ).split(" ");
+const IBAN_COUNTRY_SET = new Set(IBAN_COUNTRY_CODES);
 
 // Mit u-Flag werden gültige Surrogatpaare (z. B. Emoji) nicht zerschnitten;
 // nur einzelne Surrogat-Codepoints sind in XML 1.0 unzulässig.
@@ -183,16 +184,86 @@ export function pyStr(value) {
     return String(value);
 }
 
-function nonNullSample(values, count) {
+function normalizedHeader(value) {
+    return String(value === null || value === undefined ? "" : value)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ß/g, "ss")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+}
+
+// Header-Begriffe (normalisiert, ohne Umlaute/Akzente). Lange Begriffe dürfen
+// auch als Wortbestandteil vorkommen (z. B. "Empfängername" oder "Zahlbetrag").
+const HEADER_PATTERNS = {
+    name: [
+        "name", "empfanger", "empfaenger", "recipient", "payee",
+        "begunstigter", "beguenstigter", "beneficiary", "creditor",
+        "zahlungsempfanger", "zahlungsempfaenger", "zahlungspartner",
+        "nachname", "vorname", "fullname",
+    ],
+    iban: ["iban"],
+    bic: ["bic", "swift"],
+    amount: [
+        "amount", "betrag", "summe", "wert", "value", "total",
+        "zahlbetrag", "uberweisungsbetrag", "transfer amount",
+        "payment amount",
+    ],
+    description: [
+        "description", "purpose", "verwendungszweck", "zweck",
+        "reference", "remittance", "memo", "narrative", "betreff",
+        "reason", "referenz", "buchungstext",
+    ],
+};
+
+const HEADER_FIELD_PRIORITY = ["iban", "bic", "amount", "name", "description"];
+const SPECIAL_FIELDS = new Set(["iban", "bic", "amount"]);
+
+function headerMatchScore(columnName, patterns) {
+    const normalized = normalizedHeader(columnName);
+    if (!normalized) {
+        return 0;
+    }
+    const tokens = normalized.split(" ");
+    const compact = normalized.replace(/ /g, "");
+    let best = 0;
+    for (const pattern of patterns) {
+        if (normalized === pattern) {
+            return 3;
+        }
+        if (tokens.includes(pattern)) {
+            best = Math.max(best, 2.5);
+            continue;
+        }
+        if (pattern.length >= 5 && normalized.includes(pattern)) {
+            best = Math.max(best, 2);
+            continue;
+        }
+        if (
+            (pattern === "iban" || pattern === "bic" || pattern === "swift") &&
+            compact.includes(pattern)
+        ) {
+            best = Math.max(best, 2);
+        }
+    }
+    return best;
+}
+
+function columnSample(data, colIndex, count) {
     const out = [];
-    for (const value of values) {
+    for (const row of data) {
+        const value = row[colIndex];
         if (value === null || value === undefined) {
             continue;
         }
         if (typeof value === "number" && Number.isNaN(value)) {
             continue;
         }
-        out.push(pyStr(value));
+        if (typeof value === "string" && value.trim() === "") {
+            continue;
+        }
+        out.push(value);
         if (out.length >= count) {
             break;
         }
@@ -200,130 +271,152 @@ function nonNullSample(values, count) {
     return out;
 }
 
+function contentRatio(sample, predicate) {
+    if (sample.length === 0) {
+        return 0;
+    }
+    let matches = 0;
+    for (const value of sample) {
+        if (predicate(value)) {
+            matches += 1;
+        }
+    }
+    return matches / sample.length;
+}
+
+function compactUpper(value) {
+    return pyStr(value).replace(/\s+/g, "").toUpperCase();
+}
+
+function isIbanLike(value) {
+    const compact = compactUpper(value);
+    return (
+        /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(compact) &&
+        IBAN_COUNTRY_SET.has(compact.slice(0, 2))
+    );
+}
+
+function isBicLike(value) {
+    const compact = compactUpper(value);
+    return (
+        /^[A-Z]{6}[A-Z2-9][A-NP-Z0-9](?:[A-Z0-9]{3})?$/.test(compact) &&
+        IBAN_COUNTRY_SET.has(compact.slice(4, 6))
+    );
+}
+
+function isAmountLike(value) {
+    try {
+        return cleanAmount(value) > 0;
+    } catch (_e) {
+        return false;
+    }
+}
+
 /**
  * Schlägt Spaltenzuordnungen anhand von Headern und Inhalten vor.
- * Portierung von auto_detect_columns() aus der früheren Flask-Version.
+ *
+ * Header-Treffer haben Vorrang vor reinen Inhaltsheuristiken (z. B. bleibt
+ * eine Spalte mit Titel "IBAN" die IBAN-Spalte, auch wenn einzelne Beispiel-
+ * werte ungültig sind). Inhalte helfen bei generischen Titeln wie "Konto" oder
+ * "Wert". Name und Verwendungszweck werden zur Not nach mittlerer Textlänge
+ * unter den verbleibenden Spalten vergeben.
  */
 export function autoDetectColumns(columns, data) {
     const suggested = {};
-    const heuristics = {
-        name: ["name", "recipient", "payee", "empfänger", "begünstigter"],
-        iban: ["iban"],
-        bic: ["bic", "swift"],
-        amount: ["amount", "value", "betrag", "summe"],
-        description: ["description", "purpose", "verwendungszweck", "zweck"],
-    };
+    const pairs = [];
 
-    function sampleFor(colIndex, count) {
-        return nonNullSample(data.map((row) => row[colIndex]), count);
-    }
-
-    // 1. IBAN und BIC zuerst anhand der Inhalte erkennen
-    for (let colIndex = 0; colIndex < columns.length; colIndex++) {
-        const col = columns[colIndex];
-        const sample = sampleFor(colIndex, 3);
-        if (sample.length === 0) {
-            continue;
-        }
-
-        if (sample.every((s) => {
-            const compact = s.replace(/\s+/g, "").toUpperCase();
-            return compact.length > 14;
-        })) {
-            if (sample.some((s) => {
-                const compact = s.replace(/\s+/g, "").toUpperCase();
-                return IBAN_COUNTRY_CODES.some((code) => compact.startsWith(code));
-            })) {
-                suggested.iban = col;
-                continue;
-            }
-        }
-
-        if (sample.every((s) => {
-            const compact = s.replace(/\s+/g, "").toUpperCase();
-            return compact.length >= 8 && compact.length <= 11;
-        })) {
-            if (sample.every((s) => /^[\p{L}]{4}/u.test(s))) {
-                suggested.bic = col;
-                continue;
-            }
-        }
-    }
-
-    // 2. Betrag erkennen (numerischer Inhalt + Header-Hinweis)
-    for (let colIndex = 0; colIndex < columns.length; colIndex++) {
-        const col = columns[colIndex];
-        if (Object.values(suggested).includes(col)) {
-            continue;
-        }
-        const sample = sampleFor(colIndex, 3);
-        if (sample.length === 0) {
-            continue;
-        }
-        try {
-            if (sample.every((s) => cleanAmount(s) > 0)) {
-                const lower = col.toLowerCase();
-                if (heuristics.amount.some((k) => lower.includes(k)) || suggested.amount === undefined) {
-                    suggested.amount = col;
+    for (const field of HEADER_FIELD_PRIORITY) {
+        for (let colIndex = 0; colIndex < columns.length; colIndex++) {
+            const headerScore = headerMatchScore(
+                columns[colIndex],
+                HEADER_PATTERNS[field]
+            );
+            let contentScore = 0;
+            if (SPECIAL_FIELDS.has(field)) {
+                const sample = columnSample(data, colIndex, 8);
+                let predicate = isIbanLike;
+                if (field === "bic") {
+                    predicate = isBicLike;
+                } else if (field === "amount") {
+                    predicate = isAmountLike;
                 }
+                // Bei Headern zählt auch ein niedriger Inhaltstreffer als
+                // Tie-Breaker; ohne Header muss die Mehrheit passen.
+                contentScore = contentRatio(sample, predicate);
             }
-        } catch (_e) {
-            // kein Betrag
+
+            let score = 0;
+            if (headerScore > 0) {
+                // Schwache Bestandteil-Treffer (z. B. "LongValues" enthält
+                // "value") gelten beim Betrag nur mit passenden Zahlenwerten.
+                const weakAmountMatch =
+                    field === "amount" && headerScore < 2.5 && contentScore === 0;
+                if (!weakAmountMatch) {
+                    score = headerScore * 10 + contentScore * 4;
+                }
+            } else if (SPECIAL_FIELDS.has(field) && contentScore >= 0.5) {
+                score = contentScore * 4;
+            }
+            if (score > 0) {
+                pairs.push({ field, colIndex, score });
+            }
         }
     }
 
-    // 3. Name und Verwendungszweck unter den verbleibenden Textspalten
-    const used = new Set(Object.values(suggested));
-    const stringCols = [];
-    for (let colIndex = 0; colIndex < columns.length; colIndex++) {
-        const col = columns[colIndex];
-        if (used.has(col)) {
+    pairs.sort((a, b) => {
+        if (b.score !== a.score) {
+            return b.score - a.score;
+        }
+        const priorityDiff =
+            HEADER_FIELD_PRIORITY.indexOf(a.field) -
+            HEADER_FIELD_PRIORITY.indexOf(b.field);
+        if (priorityDiff !== 0) {
+            return priorityDiff;
+        }
+        return a.colIndex - b.colIndex;
+    });
+
+    const usedIndexes = new Set();
+    for (const pair of pairs) {
+        if (suggested[pair.field] !== undefined || usedIndexes.has(pair.colIndex)) {
             continue;
         }
-        const sample = sampleFor(colIndex, 3);
-        if (sample.length > 0) {
-            stringCols.push(col);
-        }
+        suggested[pair.field] = columns[pair.colIndex];
+        usedIndexes.add(pair.colIndex);
     }
 
-    // Stabile Sortierung nach mittlerer Länge der ersten 5 Werte
-    const meanLength = new Map();
-    for (const col of stringCols) {
-        const colIndex = columns.indexOf(col);
-        const sample = sampleFor(colIndex, 5);
-        const total = sample.reduce((sum, s) => sum + s.length, 0);
-        meanLength.set(col, sample.length ? total / sample.length : 0);
+    // 3. Name und Verwendungszweck: zuerst übrig gebliebene Textspalten
+    //    (stabile Sortierung nach mittlerer Länge der ersten 5 Werte).
+    const remaining = [];
+    for (let colIndex = 0; colIndex < columns.length; colIndex++) {
+        if (usedIndexes.has(colIndex)) {
+            continue;
+        }
+        const sample = columnSample(data, colIndex, 5).map(pyStr);
+        if (sample.length === 0) {
+            continue;
+        }
+        const total = sample.reduce((sum, value) => sum + value.length, 0);
+        remaining.push({
+            col: columns[colIndex],
+            colIndex,
+            meanLength: sample.length ? total / sample.length : 0,
+        });
     }
-    stringCols.sort((a, b) => meanLength.get(a) - meanLength.get(b));
+    remaining.sort((a, b) => {
+        if (a.meanLength !== b.meanLength) {
+            return a.meanLength - b.meanLength;
+        }
+        return a.colIndex - b.colIndex;
+    });
 
-    if (stringCols.length > 0) {
-        let nameCol = null;
-        let descCol = null;
-        for (const col of stringCols) {
-            const lower = col.toLowerCase();
-            if (heuristics.name.some((k) => lower.includes(k))) {
-                nameCol = col;
-            }
-            if (heuristics.description.some((k) => lower.includes(k))) {
-                descCol = col;
-            }
+    for (const field of ["name", "description"]) {
+        if (suggested[field] !== undefined || remaining.length === 0) {
+            continue;
         }
-
-        if (!nameCol) {
-            nameCol = stringCols[0];
-        }
-        if (!descCol && stringCols.length > 1) {
-            descCol = stringCols[1] !== nameCol
-                ? stringCols[1]
-                : (stringCols.length > 1 ? stringCols[0] : null);
-        }
-
-        if (nameCol) {
-            suggested.name = nameCol;
-        }
-        if (descCol) {
-            suggested.description = descCol;
-        }
+        const picked = remaining.shift();
+        suggested[field] = picked.col;
+        usedIndexes.add(picked.colIndex);
     }
 
     return suggested;

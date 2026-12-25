@@ -128,10 +128,66 @@ test("autoDetectColumns erkennt das Standardschema", () => {
         ["Falsche IBAN", "DE00", null, "5,00", "Test"],
     ];
     assert.deepEqual(autoDetectColumns(columns, data), {
+        iban: "IBAN",
         bic: "BIC",
         amount: "Betrag",
         name: "Empfänger",
         description: "Verwendungszweck",
+    });
+});
+
+test("autoDetectColumns ordnet IBAN anhand des Titels auch bei ungültigen Werten zu", () => {
+    const columns = ["Empfänger", "IBAN", "BIC", "Betrag", "Verwendungszweck"];
+    const data = [
+        ["Max Mustermann", "DE00", "", "10,00", "Miete"],
+        ["Eva Beispiel", "NL00", "", "20,00", "Essen"],
+        ["Test Person", "nicht-gueltig", "", "5,00", "Test"],
+    ];
+    assert.deepEqual(autoDetectColumns(columns, data), {
+        iban: "IBAN",
+        bic: "BIC",
+        amount: "Betrag",
+        name: "Empfänger",
+        description: "Verwendungszweck",
+    });
+});
+
+test("autoDetectColumns erkennt englische Header und zusammengesetzte Titel", () => {
+    const columns = ["Recipient Name", "IBAN", "BIC/SWIFT", "Amount (EUR)", "Payment reference"];
+    const data = [
+        ["Max Mustermann", "DE14621656389698315367", "PBNKDEFF", "10,00", "Rent"],
+        ["Eva Beispiel", "NL46HWQO9773240303", null, "20,00", "Food"],
+    ];
+    assert.deepEqual(autoDetectColumns(columns, data), {
+        name: "Recipient Name",
+        iban: "IBAN",
+        bic: "BIC/SWIFT",
+        amount: "Amount (EUR)",
+        description: "Payment reference",
+    });
+
+    const composite = ["Empfängername", "Empfänger-IBAN", "SWIFT-BIC", "Überweisungsbetrag", "Verwendungszweck"];
+    assert.deepEqual(autoDetectColumns(composite, [
+        ["Max Mustermann", "DE14621656389698315367", "PBNKDEFF", "10,00", "Miete"],
+    ]), {
+        name: "Empfängername",
+        iban: "Empfänger-IBAN",
+        bic: "SWIFT-BIC",
+        amount: "Überweisungsbetrag",
+        description: "Verwendungszweck",
+    });
+});
+
+test("autoDetectColumns verwechselt Wertstellung nicht mit dem Betrag", () => {
+    const columns = ["Name", "Wertstellung", "Betrag", "Zweck"];
+    const data = [
+        ["Max Mustermann", "2026-12-25", "10,00", "Miete"],
+        ["Eva Beispiel", "2026-12-26", "20,00", "Essen"],
+    ];
+    assert.deepEqual(autoDetectColumns(columns, data), {
+        name: "Name",
+        amount: "Betrag",
+        description: "Zweck",
     });
 });
 
