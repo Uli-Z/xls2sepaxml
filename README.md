@@ -1,15 +1,17 @@
 # xls2sepaxml
 
-Web tool for converting Excel files (`.xlsx`) into **SEPA XML bulk transfer files**
+Web tool for converting Excel (`.xlsx`) and OpenDocument Spreadsheet (`.ods`,
+OpenOffice/LibreOffice Calc) files into **SEPA XML bulk transfer files**
 (PAIN.001.001.03) for online banking. The application is a purely static browser
 SPA hosted on GitHub Pages at **https://uli-z.github.io/xls2sepaxml/**. There is
 no server, no file upload, and no database.
 
 ## Features
 
-- **Analyze file:** Select a local `.xlsx` file (max. 5 MB, 10,000 rows, 100
-  columns, first worksheet). The file is read in the browser with the locally
-  bundled SheetJS library.
+- **Analyze file:** Select a local `.xlsx` or `.ods` file (max. 5 MB, 10,000
+  rows, 100 columns, first worksheet). The spreadsheet is read in the browser
+  with the locally bundled SheetJS library. OpenDocument Spreadsheet files from
+  OpenOffice/LibreOffice Calc are supported in addition to Excel workbooks.
 - **Map columns:** Automatically suggested mappings for recipient name, IBAN,
   BIC (optional), amount, and payment reference; enter sender details and the
   execution date.
@@ -42,7 +44,7 @@ decimal places.
 
 ## Privacy and security
 
-- **Everything in the browser:** The Excel file is never uploaded and never
+- **Everything in the browser:** The spreadsheet file is never uploaded and never
   leaves the device. There are no server requests other than loading the static
   files from GitHub Pages.
 - **No storage:** Selected file contents are not persisted; the short-lived
@@ -107,8 +109,8 @@ docs/                 GitHub Pages site (static, no build step)
   app.css
   favicon.svg
   .nojekyll
-  js/                 ES modules: main, i18n, core, iban, sepa, xlsx-parse,
-                      editor, state-store, data
+  js/                 ES modules: main, i18n, core, iban, sepa,
+                      spreadsheet-parse, editor, state-store, data
   data/               generated IBAN/BIC reference data + licenses
   vendor/             SheetJS + license
   references/         provenance and licenses of references

@@ -1,8 +1,9 @@
 /*
  * xls2sepaxml SPA – Router, Ansichten und Ablaufsteuerung.
  *
- * Die gesamte Verarbeitung findet im Browser statt: Die Excel-Datei wird
- * gelesen, im Arbeitsspeicher gehalten und als SEPA-XML heruntergeladen.
+ * Die gesamte Verarbeitung findet im Browser statt: Die Tabellendatei
+ * (.xlsx/.ods) wird gelesen, im Arbeitsspeicher gehalten und als SEPA-XML
+ * heruntergeladen.
  * Es gibt keine Server-Anfragen und keine Persistenz (kein localStorage,
  * sessionStorage oder IndexedDB).
  */
@@ -24,7 +25,9 @@ import { createEditor } from "./editor.js";
 import { detectLocale, setLocale, t } from "./i18n.js";
 import { generateSepaXml } from "./sepa.js";
 import { StateStore } from "./state-store.js";
-import { parseXlsx } from "./xlsx-parse.js";
+import { parseSpreadsheet } from "./spreadsheet-parse.js";
+
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([".xlsx", ".ods"]);
 
 const store = new StateStore();
 let renderSeq = 0;
@@ -260,7 +263,7 @@ function renderUpload(seq) {
         type: "file",
         id: "file",
         name: "file",
-        accept: ".xlsx",
+        accept: ".xlsx,.ods",
         required: true,
     });
     const submitButton = el("button", {
@@ -288,7 +291,7 @@ function renderUpload(seq) {
         }
         const dotIndex = file.name.lastIndexOf(".");
         const extension = dotIndex > 0 ? file.name.slice(dotIndex).toLowerCase() : "";
-        if (extension !== ".xlsx") {
+        if (!ALLOWED_UPLOAD_EXTENSIONS.has(extension)) {
             postError(t("upload.errorExtension"));
             return;
         }
@@ -318,7 +321,7 @@ function renderUpload(seq) {
         }
         let parsed;
         try {
-            parsed = parseXlsx(buffer, globalThis.XLSX);
+            parsed = parseSpreadsheet(buffer, globalThis.XLSX);
         } catch (err) {
             if (seq !== renderSeq) {
                 return;
@@ -345,11 +348,7 @@ function renderUpload(seq) {
     });
 
     const body = [
-        el("p", {}, [
-            t("upload.introBefore"),
-            el("code", { text: ".xlsx" }),
-            t("upload.introAfter"),
-        ]),
+        el("p", {}, [t("upload.intro")]),
         form,
     ];
     app.appendChild(card("", t("upload.heading"), t("upload.step"), body));

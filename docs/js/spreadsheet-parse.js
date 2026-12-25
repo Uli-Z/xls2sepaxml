@@ -1,8 +1,8 @@
 /*
- * .xlsx einlesen (Browser): Zip-Bomben-Prüfung über das zentrale
- * Verzeichnis und Parsen mit SheetJS. Das Ergebnis entspricht der
- * DataFrame-Struktur der früheren Python-Version: Spaltennamen (inkl. Umbenennung
- * doppelter/leerer Header) und Datenzeilen als Arrays.
+ * Tabellenkalkulationen (.xlsx/.ods) einlesen (Browser): Zip-Bomben-Prüfung
+ * über das zentrale Verzeichnis und Parsen mit SheetJS. Das Ergebnis entspricht
+ * der DataFrame-Struktur der früheren Python-Version: Spaltennamen (inkl.
+ * Umbenennung doppelter/leerer Header) und Datenzeilen als Arrays.
  */
 
 import {
@@ -168,13 +168,13 @@ function uniqueHeaders(rawHeaders) {
 }
 
 /**
- * Parst die erste Tabelle einer .xlsx-Datei.
+ * Parst die erste Tabelle einer .xlsx- oder .ods-Datei.
  *
  * @param {ArrayBuffer} arrayBuffer
  * @param {object} XLSX SheetJS-Objekt
  * @returns {{columns: string[], data: Array<Array<*>>}}
  */
-export function parseXlsx(arrayBuffer, XLSX) {
+export function parseSpreadsheet(arrayBuffer, XLSX) {
     if (!XLSX) {
         throw new Error(unreadableXlsxMessage());
     }

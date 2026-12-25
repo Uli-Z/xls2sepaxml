@@ -19,8 +19,8 @@ export function loadTools() {
     return createIbanTools(specs, bicMap, countries);
 }
 
-export function workbookToArrayBuffer(wb) {
-    const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+export function workbookToArrayBuffer(wb, bookType = "xlsx") {
+    const data = XLSX.write(wb, { type: "array", bookType });
     return data instanceof ArrayBuffer
         ? data
         : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);

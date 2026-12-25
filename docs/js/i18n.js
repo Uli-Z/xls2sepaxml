@@ -31,19 +31,18 @@ export const MESSAGES = {
         "title.step2": "Step 2: Map columns – SEPA XML Generator",
         "title.step3": "Step 3: Preview & corrections – SEPA XML Generator",
 
-        "upload.heading": "Excel to SEPA XML",
+        "upload.heading": "Excel/ODS to SEPA XML",
         "upload.step": "Step 1 of 3",
-        "upload.introBefore": "Select an Excel file (",
-        "upload.introAfter":
-            ") with your transfers. The file is converted into a SEPA XML file for online banking.",
-        "upload.fileLabel": "Select Excel file (max. 5 MB, max. 10,000 rows)",
+        "upload.intro":
+            "Select an Excel (.xlsx) or OpenDocument Spreadsheet (.ods) file with your transfers. The file is converted into a SEPA XML file for online banking.",
+        "upload.fileLabel": "Select spreadsheet (.xlsx or .ods, max. 5 MB, max. 10,000 rows)",
         "upload.submit": "Analyze and map columns",
         "upload.reading": "Analyzing file …",
-        "upload.errorNoFile": "Please select an Excel file.",
-        "upload.errorExtension": "Only .xlsx files are supported.",
+        "upload.errorNoFile": "Please select a spreadsheet file.",
+        "upload.errorExtension": "Only .xlsx and .ods files are supported.",
         "upload.errorTooLarge":
-            "The file is too large. Excel files may be at most 5 MB.",
-        "upload.errorUnreadable": "The Excel file could not be read.",
+            "The file is too large. Spreadsheet files may be at most 5 MB.",
+        "upload.errorUnreadable": "The spreadsheet could not be read.",
         "upload.errorEmpty": "The table is empty.",
 
         "mapping.heading": "1. Map columns",
@@ -145,11 +144,11 @@ export const MESSAGES = {
         "bic.unknownCountry": "Unknown BIC country",
 
         "xlsx.invalidZip":
-            "The file could not be read. Please select a valid .xlsx file.",
+            "The file could not be read. Please select a valid .xlsx or .ods file.",
         "xlsx.tooLarge":
             "The file is too large or has been manipulated (uncompressed data too large).",
         "xlsx.entryTooLarge": "The file contains entries that are too large.",
-        "xlsx.unreadable": "The Excel file could not be read.",
+        "xlsx.unreadable": "The spreadsheet could not be read.",
         "xlsx.tooManyRows": "At most {max} rows are supported.",
         "xlsx.tooManyColumns": "At most {max} columns are supported.",
         "xlsx.unnamedColumn": "Unnamed: {index}",
@@ -191,21 +190,20 @@ export const MESSAGES = {
         "title.step3":
             "Schritt 3: Vorschau & Korrekturen – SEPA XML Generator",
 
-        "upload.heading": "Excel zu SEPA XML",
+        "upload.heading": "Excel/ODS zu SEPA XML",
         "upload.step": "Schritt 1 von 3",
-        "upload.introBefore": "Wählen Sie eine Excel-Datei (",
-        "upload.introAfter":
-            ") mit Ihren Überweisungen aus. Die Datei wird in eine SEPA-XML-Datei für das Online-Banking umgewandelt.",
+        "upload.intro":
+            "Wählen Sie eine Excel- (.xlsx) oder OpenDocument-Tabelle (.ods) mit Ihren Überweisungen aus. Die Datei wird in eine SEPA-XML-Datei für das Online-Banking umgewandelt.",
         "upload.fileLabel":
-            "Excel-Datei auswählen (max. 5 MB, max. 10.000 Zeilen)",
+            "Tabelle auswählen (.xlsx oder .ods, max. 5 MB, max. 10.000 Zeilen)",
         "upload.submit": "Analysieren und Spalten zuordnen",
         "upload.reading": "Datei wird analysiert …",
-        "upload.errorNoFile": "Bitte eine Excel-Datei auswählen.",
-        "upload.errorExtension": "Nur .xlsx-Dateien werden unterstützt.",
+        "upload.errorNoFile": "Bitte eine Tabellendatei auswählen.",
+        "upload.errorExtension": "Nur .xlsx- und .ods-Dateien werden unterstützt.",
         "upload.errorTooLarge":
-            "Die Datei ist zu groß. Excel-Dateien dürfen maximal 5 MB haben.",
+            "Die Datei ist zu groß. Tabellendateien dürfen maximal 5 MB haben.",
         "upload.errorUnreadable":
-            "Die Excel-Datei konnte nicht gelesen werden.",
+            "Die Tabelle konnte nicht gelesen werden.",
         "upload.errorEmpty": "Die Tabelle ist leer.",
 
         "mapping.heading": "1. Spalten zuordnen",
@@ -313,11 +311,11 @@ export const MESSAGES = {
         "bic.unknownCountry": "Unbekanntes BIC-Land",
 
         "xlsx.invalidZip":
-            "Die Datei konnte nicht gelesen werden. Bitte eine gültige .xlsx-Datei auswählen.",
+            "Die Datei konnte nicht gelesen werden. Bitte eine gültige .xlsx- oder .ods-Datei auswählen.",
         "xlsx.tooLarge":
             "Die Datei ist zu groß oder manipuliert (entpackte Daten zu groß).",
         "xlsx.entryTooLarge": "Die Datei enthält zu große Einträge.",
-        "xlsx.unreadable": "Die Excel-Datei konnte nicht gelesen werden.",
+        "xlsx.unreadable": "Die Tabelle konnte nicht gelesen werden.",
         "xlsx.tooManyRows": "Maximal {max} Zeilen werden unterstützt.",
         "xlsx.tooManyColumns": "Maximal {max} Spalten werden unterstützt.",
         "xlsx.unnamedColumn": "Unbenannt: {index}",

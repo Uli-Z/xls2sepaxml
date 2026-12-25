@@ -1,7 +1,7 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { checkZipLimits, parseXlsx } from "../../docs/js/xlsx-parse.js";
+import { checkZipLimits, parseSpreadsheet } from "../../docs/js/spreadsheet-parse.js";
 import { setLocale, t } from "../../docs/js/i18n.js";
 import {
     XLSX,
@@ -30,13 +30,13 @@ function localDateTime(date) {
     );
 }
 
-test("parseXlsx liest Spalten und Daten wie pandas", () => {
+test("parseSpreadsheet liest Spalten und Daten wie pandas", () => {
     const wb = workbookFromRows([
         ["Empfänger", "IBAN", "BIC", "Betrag", "Verwendungszweck"],
         ["Max Mustermann", "DE14621656389698315367", "PBNKDEFF", "10,00", "Miete Dezember"],
         ["Eva Beispiel", "NL46HWQO9773240303", null, "20,00", null],
     ]);
-    const parsed = parseXlsx(workbookToArrayBuffer(wb), XLSX);
+    const parsed = parseSpreadsheet(workbookToArrayBuffer(wb), XLSX);
     assert.deepEqual(parsed.columns, [
         "Empfänger", "IBAN", "BIC", "Betrag", "Verwendungszweck",
     ]);
@@ -46,22 +46,22 @@ test("parseXlsx liest Spalten und Daten wie pandas", () => {
     ]);
 });
 
-test("parseXlsx erzeugt Unnamed-Spalten und benennt Duplikate um", () => {
+test("parseSpreadsheet erzeugt Unnamed-Spalten und benennt Duplikate um", () => {
     const wb = workbookFromRows([
         ["A", "A", "", "A.1"],
         [1, 2, "x", 4],
     ]);
-    const parsed = parseXlsx(workbookToArrayBuffer(wb), XLSX);
+    const parsed = parseSpreadsheet(workbookToArrayBuffer(wb), XLSX);
     assert.deepEqual(parsed.columns, ["A", "A.2", "Unnamed: 2", "A.1"]);
     assert.deepEqual(parsed.data, [[1, 2, "x", 4]]);
 
     setLocale("de");
-    const parsedDe = parseXlsx(workbookToArrayBuffer(wb), XLSX);
+    const parsedDe = parseSpreadsheet(workbookToArrayBuffer(wb), XLSX);
     assert.deepEqual(parsedDe.columns, ["A", "A.2", "Unbenannt: 2", "A.1"]);
     setLocale("en");
 });
 
-test("parseXlsx erhält leere Innenzeilen und entfernt leere Endzeilen", () => {
+test("parseSpreadsheet erhält leere Innenzeilen und entfernt leere Endzeilen", () => {
     const ws = {};
     ws.A1 = { t: "s", v: "Name" };
     ws.B1 = { t: "s", v: "Betrag" };
@@ -72,7 +72,7 @@ test("parseXlsx erhält leere Innenzeilen und entfernt leere Endzeilen", () => {
     ws["!ref"] = "A1:B6";
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Tabelle1");
-    const parsed = parseXlsx(workbookToArrayBuffer(wb), XLSX);
+    const parsed = parseSpreadsheet(workbookToArrayBuffer(wb), XLSX);
     assert.deepEqual(parsed.columns, ["Name", "Betrag"]);
     assert.deepEqual(parsed.data, [
         ["Eins", 10],
@@ -81,52 +81,76 @@ test("parseXlsx erhält leere Innenzeilen und entfernt leere Endzeilen", () => {
     ]);
 });
 
-test("parseXlsx wandelt Datumszellen in lokale ISO-Zeitstempel", () => {
+test("parseSpreadsheet liest OpenDocument-Spreadsheets (.ods)", () => {
+    const wb = workbookFromRows([
+        ["Empfänger", "IBAN", "Betrag", "Verwendungszweck"],
+        ["Max Mustermann", "DE14621656389698315367", "10,00", "Miete Dezember"],
+        ["Eva Beispiel", "NL46HWQO9773240303", null, "Essen"],
+    ]);
+    const parsed = parseSpreadsheet(workbookToArrayBuffer(wb, "ods"), XLSX);
+    assert.deepEqual(parsed.columns, [
+        "Empfänger", "IBAN", "Betrag", "Verwendungszweck",
+    ]);
+    assert.deepEqual(parsed.data, [
+        ["Max Mustermann", "DE14621656389698315367", "10,00", "Miete Dezember"],
+        ["Eva Beispiel", "NL46HWQO9773240303", null, "Essen"],
+    ]);
+});
+
+test("parseSpreadsheet liest Datumszellen aus .ods", () => {
     const date = new Date(2026, 0, 2, 3, 4, 5);
     const wb = workbookFromRows([["Datum"], [date]], { cellDates: true });
-    const buffer = workbookToArrayBuffer(wb);
-    const parsed = parseXlsx(buffer, XLSX);
+    const parsed = parseSpreadsheet(workbookToArrayBuffer(wb, "ods"), XLSX);
     assert.deepEqual(parsed.columns, ["Datum"]);
     assert.equal(parsed.data[0][0], localDateTime(date));
 });
 
-test("parseXlsx weist zu viele Zeilen und Spalten ab", () => {
+test("parseSpreadsheet wandelt Datumszellen in lokale ISO-Zeitstempel", () => {
+    const date = new Date(2026, 0, 2, 3, 4, 5);
+    const wb = workbookFromRows([["Datum"], [date]], { cellDates: true });
+    const buffer = workbookToArrayBuffer(wb);
+    const parsed = parseSpreadsheet(buffer, XLSX);
+    assert.deepEqual(parsed.columns, ["Datum"]);
+    assert.equal(parsed.data[0][0], localDateTime(date));
+});
+
+test("parseSpreadsheet weist zu viele Zeilen und Spalten ab", () => {
     const manyRows = [["A"]];
     for (let i = 0; i < 10001; i++) {
         manyRows.push([i]);
     }
     const wbRows = workbookFromRows(manyRows);
     assert.throws(
-        () => parseXlsx(workbookToArrayBuffer(wbRows), XLSX),
+        () => parseSpreadsheet(workbookToArrayBuffer(wbRows), XLSX),
         { message: t("xlsx.tooManyRows", { max: 10000 }) }
     );
 
     const header = Array.from({ length: 101 }, (_, i) => `C${i}`);
     const wbCols = workbookFromRows([header, header.map(() => 1)]);
     assert.throws(
-        () => parseXlsx(workbookToArrayBuffer(wbCols), XLSX),
+        () => parseSpreadsheet(workbookToArrayBuffer(wbCols), XLSX),
         { message: t("xlsx.tooManyColumns", { max: 100 }) }
     );
     assert.match(t("xlsx.tooManyRows", { max: 10000 }), /At most 10000 rows/);
 
     setLocale("de");
     assert.throws(
-        () => parseXlsx(workbookToArrayBuffer(wbCols), XLSX),
+        () => parseSpreadsheet(workbookToArrayBuffer(wbCols), XLSX),
         /Maximal 100 Spalten/
     );
     setLocale("en");
 });
 
-test("parseXlsx weist ungültige ZIP-Dateien ab", () => {
+test("parseSpreadsheet weist ungültige ZIP-Dateien ab", () => {
     assert.throws(
-        () => parseXlsx(new ArrayBuffer(10), XLSX),
+        () => parseSpreadsheet(new ArrayBuffer(10), XLSX),
         { message: t("xlsx.invalidZip") }
     );
     const wb = workbookFromRows([["A"], [1]]);
     const buffer = workbookToArrayBuffer(wb);
     const broken = buffer.slice(0, buffer.byteLength - 30);
     assert.throws(
-        () => parseXlsx(broken, XLSX),
+        () => parseSpreadsheet(broken, XLSX),
         { message: t("xlsx.invalidZip") }
     );
 });
