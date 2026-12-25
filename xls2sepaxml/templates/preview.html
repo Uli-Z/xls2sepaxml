@@ -1,58 +1,66 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Preview - SEPA XML Generator</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-    <div class="container py-5">
-        <div class="card shadow">
-            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                <h4 class="mb-0">3. Preview (first 10 rows of {{ count }})</h4>
-                <form action="/generate" method="post">
-                    <input type="hidden" name="df_json" value='{{ df_json | safe }}'>
-                    <button type="submit" class="btn btn-light">Generate SEPA XML</button>
-                </form>
-            </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-striped table-hover">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>Recipient</th>
-                                <th>IBAN</th>
-                                <th>Amount</th>
-                                <th>Description</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in preview_data %}
-                            <tr>
-                                <td>{{ item.name }}</td>
-                                <td>{{ item.iban }}</td>
-                                <td>{{ item.amount }} €</td>
-                                <td>{{ item.description }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                <div class="row mt-3">
-                    <div class="col-md-12 text-end">
-                        <div class="h5">Total Amount (all {{ count }} rows): <span class="text-primary">{{ total_sum }} €</span></div>
-                    </div>
-                </div>
-                <div class="mt-4 d-flex justify-content-between">
-                    <button onclick="history.back()" class="btn btn-outline-secondary">Back to Mapping</button>
-                    <form action="/generate" method="post">
-                        <input type="hidden" name="df_json" value='{{ df_json | safe }}'>
-                        <button type="submit" class="btn btn-success">Generate SEPA XML</button>
-                    </form>
-                </div>
-            </div>
-        </div>
+{% extends "base.html" %}
+{% block title %}Schritt 3: Vorschau & Korrekturen – SEPA XML Generator{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-header card-header-success">
+        <h2>3. Vorschau & Korrekturen</h2>
+        <p class="step">Schritt 3 von 3</p>
     </div>
-</body>
-</html>
+    <div class="card-body">
+        {% if banner %}
+        <div class="alert alert-warning">{{ banner }}</div>
+        {% endif %}
+
+        <p>
+            {{ count }} Zeile(n) gelesen: <strong>{{ valid_count }} gültig</strong>{% if error_count %}, <strong class="error">{{ error_count }} fehlerhaft</strong>{% endif %}{% if warning_count %}, <strong class="warn">{{ warning_count }} Hinweis(e)</strong>{% endif %}.
+            Gesamtsumme der gültigen Zeilen: <strong>{{ total_sum }} €</strong>
+        </p>
+
+        <div class="editor-toolbar">
+            <input type="search" id="editor-search" class="input editor-search"
+                   placeholder="Suchen (z. B. Name, IBAN) …" aria-label="Zeilen durchsuchen">
+            <label class="checkbox">
+                <input type="checkbox" id="editor-only-problems">
+                Nur Zeilen mit Fehler/Hinweis
+            </label>
+            <span id="editor-count" class="editor-count"></span>
+        </div>
+
+        <p class="hint">
+            Zellen per Klick bearbeitbar. Nach Änderungen „Änderungen prüfen“ klicken –
+            die Prüfung läuft serverseitig, corrections sind erst nach Prüfung wirksam.
+            Hinweis: Eine falsche oder fehlende BIC ist kein Fehler – sie wird aus der IBAN abgeleitet.
+        </p>
+
+        <div class="table-wrap editor-wrap" id="editor-root"
+             data-editor='{{ editor|tojson }}'>
+            <noscript>
+                <p class="error">Für die Tabellenansicht und Korrekturen wird JavaScript benötigt.
+                Die Validierungsergebnisse oben gelten trotzdem.</p>
+            </noscript>
+        </div>
+
+        <form action="{{ url_for('preview') }}" method="post" id="recheck-form">
+            <input type="hidden" name="df_json" id="recheck-df-json" value="{{ df_json }}">
+            <input type="hidden" name="token" value="{{ token }}">
+        </form>
+
+        <form action="{{ url_for('generate') }}" method="post" id="generate-form">
+            <input type="hidden" name="df_json" id="generate-df-json" value="{{ df_json }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            {% if has_errors %}
+            <label class="checkbox">
+                <input type="checkbox" name="skip_invalid">
+                Ungültige Zeilen überspringen und trotzdem XML erzeugen
+            </label>
+            {% endif %}
+            <div class="actions">
+                <button type="submit" form="recheck-form" class="btn btn-primary">Änderungen prüfen</button>
+                <button type="submit" form="generate-form" class="btn btn-success">SEPA XML erzeugen und herunterladen</button>
+                <a href="{{ url_for('index') }}" class="btn btn-secondary">Neue Datei</a>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% endblock %}

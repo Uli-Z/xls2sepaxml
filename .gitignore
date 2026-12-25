@@ -11,3 +11,6 @@ ENV/
 uploads/
 *.xml
 international_test_data.xlsx
+.env
+.env.*
+!.env.example

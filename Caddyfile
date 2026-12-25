@@ -1,0 +1,35 @@
+{
+	admin off
+}
+
+{$SITE_ADDRESS:localhost} {
+	# Zugriff nur per IP (ohne Domain)? Dann selbstsigniertes Zertifikat verwenden:
+	# tls internal
+
+	encode zstd gzip
+
+	# Login für die gesamte App (Hash-Technik: caddy hash-password)
+	basic_auth {
+		{$BASIC_AUTH_USER:sepa} {$BASIC_AUTH_HASH}
+	}
+
+	reverse_proxy app:8000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output stderr
+		# Query-String (enthält kurzlebige Navigations-Tokens) und
+		# Authorization-Header nicht in die Logs schreiben.
+		format filter {
+			wrap console
+			fields {
+				request>uri regexp "\?.*$" ""
+				request>headers>Authorization delete
+			}
+		}
+	}
+}

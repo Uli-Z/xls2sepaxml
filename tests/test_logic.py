@@ -1,43 +1,8 @@
 import pytest
-from re import sub
-from schwifty import IBAN, BIC
+from schwifty import IBAN
 
-def clean_amount(raw_amount):
-    raw_amount = str(raw_amount).strip()
-    if ',' in raw_amount and '.' in raw_amount:
-        if raw_amount.find('.') < raw_amount.find(','):
-            raw_amount = raw_amount.replace('.', '').replace(',', '.')
-        else:
-            raw_amount = raw_amount.replace(',', '')
-    elif ',' in raw_amount:
-        parts = raw_amount.split(',')
-        if len(parts[-1]) <= 2:
-            raw_amount = raw_amount.replace(',', '.')
-        else:
-            raw_amount = raw_amount.replace(',', '')
-            
-    clean = sub(r'[^\d.]', '', raw_amount)
-    return int(round(float(clean) * 100))
+from xls2sepaxml.web import clean_amount, derive_bic
 
-def derive_bic(iban_str, provided_bic=None):
-    iban_obj = IBAN(iban_str)
-    bic_obj = None
-    
-    if provided_bic and str(provided_bic).strip():
-        try:
-            bic_obj = BIC(str(provided_bic).strip())
-        except:
-            pass
-            
-    if not bic_obj:
-        bic_obj = iban_obj.bic
-        
-    if bic_obj and bic_obj.branch_code is None:
-        bic_str = str(bic_obj)
-        if len(bic_str) == 8:
-            bic_obj = BIC(bic_str + "XXX")
-        
-    return str(bic_obj) if bic_obj else ""
 
 def test_amount_cleaning():
     assert clean_amount("123,45") == 12345
@@ -46,21 +11,43 @@ def test_amount_cleaning():
     assert clean_amount("12.34") == 1234
     assert clean_amount(" 5 € ") == 500
     assert clean_amount("100") == 10000
+    assert clean_amount(1234.56) == 123456
+    assert clean_amount(100) == 10000
+    # Einzelner Punkt/Komma mit genau 3 Nachfolgestellen = Tausendertrennung
+    assert clean_amount("1.234") == 123400
+    assert clean_amount("1.234.567,89") == 123456789
 
-def test_iban_bic_derivation():
-    # German IBAN (Valid from Faker)
-    de_iban = "DE14621656389698315367"
-    bic = derive_bic(de_iban)
-    assert isinstance(bic, str)
-    
-    # Dutch IBAN (Valid from Faker)
-    nl_iban = "NL46HWQO9773240303"
-    bic = derive_bic(nl_iban)
-    assert isinstance(bic, str)
-    
-    # Test with provided BIC
-    assert derive_bic(de_iban, "PBNKDEFF") == "PBNKDEFF"
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "", "abc", "0", "0,00", "-5", "-5,00", "1.2345", "12,3456", "1,23,45", None, True, float("nan"),
+        # Führende Gruppe > 3 Ziffern + 3 Nachfolgestellen ist nie gültig
+        # (würde sonst still 1000-fach interpretationsfähig)
+        "1234,567", "1234.567", "12345,678",
+        # Nicht-endliche / extrem große Werte
+        float("inf"), "9" * 40,
+    ],
+)
+def test_amount_invalid(value):
+    with pytest.raises(ValueError):
+        clean_amount(value)
+
+
+def test_derive_bic_from_iban():
+    assert isinstance(derive_bic("DE14621656389698315367"), str)
+    assert isinstance(derive_bic("NL46HWQO9773240303"), str)
+
+
+def test_derive_bic_provided():
+    assert derive_bic("DE14621656389698315367", "PBNKDEFF") == "PBNKDEFF"
+
+
+def test_derive_bic_invalid_provided_raises():
+    with pytest.raises(ValueError):
+        derive_bic("DE14621656389698315367", "NICHT-EINE-BIC")
+
 
 def test_invalid_iban_error_handling():
     with pytest.raises(Exception):
-        IBAN("FR7630006000011234567890101") # Wrong checksum
+        IBAN("FR7630006000011234567890101")  # falsche Prüfsumme
